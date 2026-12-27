@@ -26,13 +26,16 @@ The code splits along a hard boundary so the interesting logic is testable witho
 
 ```
 com.example.deskpad
-├── core/                     ← pure Kotlin. NO android.* imports. 33 JUnit tests.
+├── core/                     ← pure Kotlin. NO android.* imports. JUnit tests.
 │   ├── Gestures.kt           PadFrame, PadPhase, GestureAction, GestureConfig, GestureRecognizer
 │   ├── GestureRecognizer     touch-frame stream → semantic GestureActions
 │   ├── InputPipeline.kt      GestureAction → InputSink calls, gated by the lock
 │   ├── InputSink.kt          the interface the pipeline drives (implemented by the Android layer)
 │   ├── CursorController.kt   cursor position/sensitivity per display, clamped to bounds
 │   ├── LockController.kt     the freeze-all-input safety gate
+│   ├── FieldIdentity.kt      clicked-field identity + password/submit policies
+│   ├── TextTargetSession.kt  verified text buffer; cleared on mismatch / display change
+│   ├── InFlightGuard.kt      pending Enter / drag / scroll abort helpers
 │   ├── DisplayTargetResolver resolves which display is the external one
 │   ├── KeyMapper.kt          character/modifier mapping helpers
 │   └── Geometry.kt           Point, Bounds
@@ -95,9 +98,15 @@ While DeskPad is foreground on the phone, **nothing on the desktop is input-focu
 - The field is located by the **coordinates of your last click**: `getWindowsOnAllDisplays()`
   (not `getWindows()`, which only sees the default display) → the deepest node whose
   `getBoundsInScreen()` contains the point and which `isEditable`.
+- That click also records a **field identity** (display, window, package, view/unique id, bounds).
+  Later keystrokes re-find the node and inject only if the identity still matches; otherwise the
+  click target and text buffer are cleared so text cannot land in another window or app.
+- Password fields (`isPassword`) are detected on click. DeskPad does not buffer, inject, or preview
+  their characters.
 - Text is written with `ACTION_SET_TEXT` + `ACTION_SET_SELECTION`. Because `SET_TEXT` is
   asynchronous, re-reading the node every keystroke drops characters, so the service keeps a local
   `StringBuilder` mirror of the field's text, synced when you click the field.
+- Display disconnect/change and lock discard the click target and the text buffer.
 - On-screen keys are `Button`s (they never take input focus), so clicking them doesn't steal the
   desktop field's selection. The keyboard layout mirrors Gboard (letters / `?123` / `=\<` pages).
 
@@ -107,7 +116,7 @@ While DeskPad is foreground on the phone, **nothing on the desktop is input-focu
 So Enter uses two paths (validated with an editor-action test field):
 
 1. If a **Send/Search/Go button sits on the field's row** (chat, search), click it — reliable and
-   needs no focus.
+   needs no focus. The search is limited to the **same window** as the verified text field.
 2. Otherwise (e.g. a browser address bar) **request `ACTION_FOCUS`, wait for the IME to bind, then
    fire the editor action.** Desktop mode's per-display focus lets the field focus and deliver its
    real Go/Search/Send action.
@@ -142,6 +151,10 @@ keeps the position and must **preserve it across display changes** (don't re-cen
 the keyboard methods check it too. When locked, no gesture or keystroke reaches the desktop, and
 `MainActivity` shows a "locked" overlay. Unlock is a deliberate **press-and-hold** so an accidental
 tap can't re-enable input.
+
+Locking also cancels the delayed Enter retry, lifts an in-flight drag, and drops queued scroll.
+Async gesture/Enter callbacks re-check the lock (and the lock generation) before continuing.
+A left click while locked does not record a target or read field text.
 
 ## About `DeskPadIme`
 

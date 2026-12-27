@@ -34,4 +34,18 @@ class LockControllerTest {
         c.unlock()
         assertEquals(listOf("x"), c.gate(listOf("x")))
     }
+
+    @Test fun lockAdvancesGenerationAndBlocksContinuation() {
+        val c = LockController()
+        val token = c.snapshot()
+        assertTrue(c.canProceed())
+        assertTrue(c.isCurrent(token))
+        c.lock()
+        assertFalse(c.canProceed())
+        assertFalse(c.isCurrent(token))
+        c.unlock()
+        assertTrue(c.canProceed())
+        assertFalse("stale token must stay invalid after unlock", c.isCurrent(token))
+        assertTrue(c.isCurrent(c.snapshot()))
+    }
 }

@@ -85,6 +85,8 @@ The drag follows your finger live — press, then keep sliding, and lift to drop
    - **Backspace**, **Space**, and **Enter**.
    - A **Copy / Paste / Cut / All** row for quick editing.
    - Each key gives a little pop-up preview and a haptic tap as you press it.
+- Password fields are detected and left alone: DeskPad will not type into them, buffer their
+  contents, or show character previews.
 
 **Enter actually sends.** In a chat box it presses Send; in a browser address bar or a search box it
 submits (Go / Search) — just like a real keyboard's Enter.
@@ -92,8 +94,9 @@ submits (Go / Search) — just like a real keyboard's Enter.
 ### Lock (so nothing happens by accident)
 
 Tap the **🔓 padlock** in the top bar to **lock**. It changes to **🔒**, and a "Touchpad locked"
-overlay appears — no taps, drags, scrolls, or keystrokes reach the desktop. This is handy when you
-set the phone down. To unlock, press and **hold** the "Hold to unlock" button.
+overlay appears — no taps, drags, scrolls, or keystrokes reach the desktop, and any drag, scroll,
+or delayed Enter already in flight is aborted. This is handy when you set the phone down. To
+unlock, press and **hold** the "Hold to unlock" button.
 
 ---
 
@@ -127,7 +130,7 @@ DeskPad is deliberately minimal:
 ## For developers
 
 Project layout: a framework-free `core/` package (pure Kotlin gesture/pipeline/cursor logic, covered
-by **33 JUnit unit tests**) with a thin Android layer on top — an `AccessibilityService` that
+by JUnit unit tests) with a thin Android layer on top — an `AccessibilityService` that
 dispatches gestures and draws the cursor, and an Activity hosting the trackpad + on-screen keyboard.
 No third-party runtime dependencies.
 

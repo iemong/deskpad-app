@@ -133,6 +133,7 @@ class MainActivity : Activity() {
         if (svc == null) { setKb("enable DeskPad accessibility first", WARN); return }
         val diag = svc.keyboardDiagnostics()
         setKb(diag, if (diag.startsWith("●")) GOOD else WARN)
+        if (svc.isPasswordField) hideKeyPreview()
     }
 
     private fun setKb(text: String, color: Int) {
@@ -252,7 +253,10 @@ class MainActivity : Activity() {
             // Gboard-style feedback: haptic + a magnified character bubble while the key is held.
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { hapticTap(v); showKeyPreview(v, displayLabel(c)) }
+                    MotionEvent.ACTION_DOWN -> {
+                        hapticTap(v)
+                        if (service?.shouldShowKeyPreview != false) showKeyPreview(v, displayLabel(c))
+                    }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hideKeyPreview()
                 }
                 false // don't consume — let the button fire its click (the actual keystroke)
