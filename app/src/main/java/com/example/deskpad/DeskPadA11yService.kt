@@ -21,7 +21,9 @@ import com.example.deskpad.core.DisplayTargetResolver
 import com.example.deskpad.core.FieldIdentity
 import com.example.deskpad.core.FieldRect
 import com.example.deskpad.core.GestureRecognizer
+import com.example.deskpad.core.InputConfig
 import com.example.deskpad.core.InputPipeline
+import com.example.deskpad.core.InputSettings
 import com.example.deskpad.core.LockController
 import com.example.deskpad.core.PadFrame
 import com.example.deskpad.core.PasswordFieldPolicy
@@ -48,7 +50,8 @@ class DeskPadA11yService : AccessibilityService() {
         set(value) { field = value; value?.invoke(currentState()) }
 
     private val lock = LockController()
-    private val cursor = CursorController(sensitivity = 1.4f)
+    private val settings = InputSettings()
+    private val cursor = CursorController(sensitivity = InputConfig.DEFAULT_POINTER_SPEED)
     private val gestures = GestureRecognizer()
     private val resolver = DisplayTargetResolver()
     private val session = TextTargetSession()
@@ -69,7 +72,8 @@ class DeskPadA11yService : AccessibilityService() {
         super.onServiceConnected()
         overlay = CursorOverlay(this)
         sink = AccessibilityInputSink(this, overlay, lock)
-        pipeline = InputPipeline(sink, cursor, lock)
+        applyInputConfig(InputSettingsStore(this).load())
+        pipeline = InputPipeline(sink, cursor, lock, settings)
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         displayManager.registerDisplayListener(displayListener, main)
         instance = this
@@ -126,6 +130,14 @@ class DeskPadA11yService : AccessibilityService() {
     }
 
     val isLocked: Boolean get() = lock.isLocked
+
+    /** Applies pointer/scroll settings immediately; the next gesture uses the new values. */
+    fun applyInputConfig(config: InputConfig) {
+        val applied = settings.update(config)
+        cursor.setSensitivity(applied.pointerSpeed)
+    }
+
+    val inputConfig: InputConfig get() = settings.config
 
     /** True when the last verified click landed on a password field. */
     val isPasswordField: Boolean

@@ -19,8 +19,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.example.deskpad.core.InputConfig
+import kotlin.math.roundToInt
 
 /**
  * Option A — full-bleed trackpad. Touches drive [DeskPadA11yService] (cursor + gestures on the
@@ -42,6 +46,12 @@ class MainActivity : Activity() {
     private lateinit var rowsContainer: LinearLayout
     private lateinit var root: FrameLayout
     private lateinit var keyPreview: TextView
+    private lateinit var settingsOverlay: FrameLayout
+    private lateinit var invertScrollSwitch: Switch
+    private lateinit var pointerSpeedBar: SeekBar
+    private lateinit var pointerSpeedValue: TextView
+    private lateinit var scrollSpeedBar: SeekBar
+    private lateinit var scrollSpeedValue: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val pollRunnable = Runnable { pollForService() }
@@ -50,13 +60,19 @@ class MainActivity : Activity() {
     private var shiftOn = false
     private var page = LETTERS // LETTERS, SYMBOLS, or MORE_SYMBOLS
     private var shiftKey: Button? = null
+    private lateinit var settingsStore: InputSettingsStore
+    private var inputConfig = InputConfig()
+    private var bindingSettings = false
 
     private val service get() = DeskPadA11yService.instance
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        settingsStore = InputSettingsStore(this)
+        inputConfig = settingsStore.load()
         setContentView(buildUi())
+        bindSettingsUi(inputConfig)
     }
 
     override fun onResume() {
@@ -80,6 +96,7 @@ class MainActivity : Activity() {
             if (svc != null) {
                 touchpad.onPadFrame = { service?.submitPadFrame(it) }
                 svc.onState = { renderState(it) }
+                svc.applyInputConfig(inputConfig)
             }
         }
         if (svc == null) {
@@ -114,6 +131,7 @@ class MainActivity : Activity() {
 
     private fun toggleKeyboard() {
         val show = keyboardPanel.visibility != View.VISIBLE
+        if (show) settingsOverlay.visibility = View.GONE
         keyboardPanel.visibility = if (show) View.VISIBLE else View.GONE
         if (show) refreshKbStatus()
     }
@@ -345,6 +363,9 @@ class MainActivity : Activity() {
         keyPreview = makeKeyPreview()
         root.addView(keyPreview)
 
+        settingsOverlay = buildSettingsOverlay()
+        root.addView(settingsOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
+
         lockOverlay = buildLockOverlay()
         root.addView(lockOverlay, FrameLayout.LayoutParams(MATCH, MATCH))
 
@@ -355,6 +376,7 @@ class MainActivity : Activity() {
             val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
             statusBar.setPadding(dp(14), top + dp(8), dp(14), dp(10))
             keyboardPanel.setPadding(dp(8), dp(8), dp(8), dp(12) + nav)
+            settingsOverlay.setPadding(0, top, 0, nav)
             insets
         }
         return root
@@ -373,11 +395,169 @@ class MainActivity : Activity() {
             text = "Starting…"; setTextColor(TEXT); textSize = 12f; typeface = Typeface.MONOSPACE
         }
         bar.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(iconButton("⚙") { toggleSettings() })
         bar.addView(iconButton("⌨") { toggleKeyboard() })
         lockButton = iconButton("🔓") { service?.setLocked(true) }
         bar.addView(lockButton)
         return bar
     }
+
+    private fun toggleSettings() {
+        val show = settingsOverlay.visibility != View.VISIBLE
+        if (show) {
+            keyboardPanel.visibility = View.GONE
+            bindSettingsUi(inputConfig)
+        }
+        settingsOverlay.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun buildSettingsOverlay(): FrameLayout {
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(0xE6080C12.toInt())
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(APP_SURFACE)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF3D4C5E.toInt())
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = "Trackpad settings"
+            setTextColor(TEXT)
+            textSize = 16f
+        })
+        card.addView(TextView(this).apply {
+            text = "changes apply immediately and are saved"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(4), 0, dp(14))
+        })
+
+        invertScrollSwitch = Switch(this).apply {
+            text = "Invert scroll direction"
+            setTextColor(TEXT)
+            textSize = 14f
+            setOnCheckedChangeListener { _, checked ->
+                if (!bindingSettings) commitSettings(inputConfig.copy(invertScroll = checked))
+            }
+        }
+        card.addView(invertScrollSwitch)
+        card.addView(TextView(this).apply {
+            text = "on: two-finger swipe matches content (natural)"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(2), 0, dp(12))
+        })
+
+        pointerSpeedValue = valueLabel()
+        card.addView(speedHeader("Pointer speed", pointerSpeedValue))
+        pointerSpeedBar = speedBar(InputConfig.MIN_POINTER_SPEED, InputConfig.MAX_POINTER_SPEED) { speed ->
+            commitSettings(inputConfig.copy(pointerSpeed = speed))
+        }
+        card.addView(pointerSpeedBar)
+
+        scrollSpeedValue = valueLabel()
+        card.addView(speedHeader("Scroll speed", scrollSpeedValue).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+        })
+        scrollSpeedBar = speedBar(InputConfig.MIN_SCROLL_SPEED, InputConfig.MAX_SCROLL_SPEED) { speed ->
+            commitSettings(inputConfig.copy(scrollSpeed = speed))
+        }
+        card.addView(scrollSpeedBar)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(16), 0, 0)
+        }
+        actions.addView(Button(this).apply {
+            text = "Reset"
+            setTextColor(MUTED)
+            setBackgroundColor(0xFF141B24.toInt())
+            setOnClickListener { commitSettings(InputConfig()) }
+        })
+        actions.addView(Button(this).apply {
+            text = "Done"
+            setTextColor(TEXT)
+            setBackgroundColor(0xFF1B2531.toInt())
+            setOnClickListener { settingsOverlay.visibility = View.GONE }
+        })
+        card.addView(actions)
+
+        overlay.addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
+            leftMargin = dp(20)
+            rightMargin = dp(20)
+        })
+        overlay.setOnClickListener { settingsOverlay.visibility = View.GONE }
+        card.setOnClickListener { /* keep taps on the card from dismissing */ }
+        card.isClickable = true
+        return overlay
+    }
+
+    private fun speedHeader(title: String, value: TextView) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
+        addView(TextView(this@MainActivity).apply {
+            text = title
+            setTextColor(TEXT)
+            textSize = 14f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(value)
+    }
+
+    private fun valueLabel() = TextView(this).apply {
+        setTextColor(MUTED)
+        textSize = 13f
+        typeface = Typeface.MONOSPACE
+    }
+
+    private fun speedBar(min: Float, max: Float, onSpeed: (Float) -> Unit) = SeekBar(this).apply {
+        this.max = speedSteps(min, max)
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || bindingSettings) return
+                onSpeed(progressToSpeed(progress, min))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun bindSettingsUi(config: InputConfig) {
+        if (!::invertScrollSwitch.isInitialized) return
+        bindingSettings = true
+        invertScrollSwitch.isChecked = config.invertScroll
+        pointerSpeedBar.progress = speedToProgress(config.pointerSpeed, InputConfig.MIN_POINTER_SPEED)
+        pointerSpeedValue.text = formatSpeed(config.pointerSpeed)
+        scrollSpeedBar.progress = speedToProgress(config.scrollSpeed, InputConfig.MIN_SCROLL_SPEED)
+        scrollSpeedValue.text = formatSpeed(config.scrollSpeed)
+        bindingSettings = false
+    }
+
+    private fun commitSettings(next: InputConfig) {
+        inputConfig = next.sanitized()
+        settingsStore.save(inputConfig)
+        service?.applyInputConfig(inputConfig)
+        bindSettingsUi(inputConfig)
+    }
+
+    private fun formatSpeed(speed: Float) = String.format("%.1f×", speed)
+
+    private fun speedSteps(min: Float, max: Float) = ((max - min) / SPEED_STEP).roundToInt()
+
+    private fun speedToProgress(speed: Float, min: Float) =
+        ((speed - min) / SPEED_STEP).roundToInt().coerceAtLeast(0)
+
+    private fun progressToSpeed(progress: Int, min: Float) = min + progress * SPEED_STEP
 
     private fun buildLockOverlay(): FrameLayout {
         val overlay = FrameLayout(this).apply {
@@ -427,6 +607,7 @@ class MainActivity : Activity() {
         const val MORE_SYMBOLS = 2
         const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
+        const val SPEED_STEP = 0.1f
 
         val APP_BG = 0xFF0D1117.toInt()
         val PAD_BG = 0xFF0B0F15.toInt()

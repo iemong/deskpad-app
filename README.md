@@ -75,6 +75,17 @@ the service is on, both the trackpad and keyboard work.
 
 The drag follows your finger live — press, then keep sliding, and lift to drop.
 
+### Settings
+
+Tap the **⚙ settings icon** in the top bar to open trackpad settings:
+
+- **Invert scroll direction** — off keeps the current swipe direction; on reverses two-finger scroll (natural / content-follows-finger).
+- **Pointer speed** — how far the cursor moves for a given finger slide (default **1.4×**, range 0.4×–3.0×).
+- **Scroll speed** — how far a two-finger swipe scrolls (default **1.0×**, same range).
+- **Reset** restores those defaults.
+
+Changes apply immediately and are saved across app restarts.
+
 ### Keyboard
 
 1. Tap the **⌨ keyboard icon** in the top bar to show the keyboard.
@@ -108,8 +119,8 @@ unlock, press and **hold** the "Hold to unlock" button.
   DeskPad types into the field you last clicked.
 - **The status dot is orange / "Tap here to enable"** — the accessibility service was turned off
   (some battery optimizers do this). Tap the status bar and turn DeskPad back on.
-- **Cursor feels too fast or too slow / scroll too coarse** — these are tunable; see the developer
-  notes below.
+- **Cursor feels too fast or too slow / scroll direction feels wrong** — tap **⚙** in the top bar
+  and adjust pointer speed, scroll speed, or invert scroll. **Reset** restores the defaults.
 
 ---
 
@@ -147,8 +158,9 @@ export ANDROID_HOME=/path/to/android-sdk
 `keystore.properties` and fill in your keystore path and passwords to produce signed release builds.
 Without it, debug builds and an unsigned release still build fine.
 
-**Tuning:** cursor sensitivity, scroll step, and drag/tap timings are constants in
-`CursorController` and `AccessibilityInputSink` — adjust to taste.
+**Tuning:** pointer speed, scroll speed, and scroll direction are user settings (⚙ in the top
+bar), persisted in `SharedPreferences`. Defaults and clamp bounds live in `core/InputConfig`.
+Drag/tap timings remain constants in `AccessibilityInputSink`.
 
 **Design:** see [ARCHITECTURE.md](ARCHITECTURE.md) for how it all fits together — the pure `core/`
 pipeline, the accessibility techniques (coordinate-based typing, send-on-Enter, live drag), and the

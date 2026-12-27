@@ -3,8 +3,19 @@ package com.example.deskpad.core
 /**
  * Tracks an absolute cursor position per display. Touchpad deltas are scaled by [sensitivity]
  * and clamped to the display bounds. Pure — no Android dependency.
+ *
+ * [sensitivity] is mutable so a live pointer-speed change applies on the next [move]
+ * without reconstructing the controller or losing the current cursor position.
  */
-class CursorController(private val sensitivity: Float = 1f) {
+class CursorController(sensitivity: Float = 1f) {
+
+    var sensitivity: Float = InputConfig.clampPointerSpeed(sensitivity)
+        private set
+
+    /** Updates pointer speed for subsequent [move] calls. Values are clamped to the allowed range. */
+    fun setSensitivity(value: Float) {
+        sensitivity = InputConfig.clampPointerSpeed(value)
+    }
 
     private class State(val bounds: Bounds, var pos: Point)
 

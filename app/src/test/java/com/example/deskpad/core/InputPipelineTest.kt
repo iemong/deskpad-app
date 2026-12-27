@@ -57,4 +57,70 @@ class InputPipelineTest {
         pipeline.dispatch(2, GestureAction.Scroll(0f, 20f))
         assertTrue("locked pipeline must not call the sink", sink.calls.isEmpty())
     }
+
+    @Test fun pointerSpeedScalesCursorMove() {
+        val sink = FakeInputSink()
+        val cursor = CursorController(1f).apply { setBounds(2, Bounds(1000f, 1000f)) }
+        val settings = InputSettings(InputConfig(pointerSpeed = 2f))
+        val pipeline = InputPipeline(sink, cursor, LockController(), settings)
+        pipeline.dispatch(2, GestureAction.Move(10f, 0f))
+        val move = sink.calls.single { it.name == "moveCursor" }
+        assertEquals(520f, move.args[1] as Float, 0.0001f)
+        assertEquals(500f, move.args[2] as Float, 0.0001f)
+    }
+
+    @Test fun invertedScrollNegatesDeltas() {
+        val sink = FakeInputSink()
+        val cursor = CursorController().apply { setBounds(2, Bounds(1000f, 1000f)) }
+        val settings = InputSettings(InputConfig(invertScroll = true, pointerSpeed = 1f, scrollSpeed = 1f))
+        val pipeline = InputPipeline(sink, cursor, LockController(), settings)
+        pipeline.dispatch(2, GestureAction.Scroll(4f, 20f))
+        val scroll = sink.calls.single { it.name == "scroll" }
+        assertEquals(-4f, scroll.args[3] as Float, 0.0001f)
+        assertEquals(-20f, scroll.args[4] as Float, 0.0001f)
+    }
+
+    @Test fun scrollSpeedScalesDeltas() {
+        val sink = FakeInputSink()
+        val cursor = CursorController().apply { setBounds(2, Bounds(1000f, 1000f)) }
+        val settings = InputSettings(InputConfig(pointerSpeed = 1f, scrollSpeed = 2f))
+        val pipeline = InputPipeline(sink, cursor, LockController(), settings)
+        pipeline.dispatch(2, GestureAction.Scroll(0f, 10f))
+        val scroll = sink.calls.single { it.name == "scroll" }
+        assertEquals(20f, scroll.args[4] as Float, 0.0001f)
+    }
+
+    @Test fun liveConfigUpdateAppliesOnNextDispatch() {
+        val sink = FakeInputSink()
+        val cursor = CursorController(1f).apply { setBounds(2, Bounds(1000f, 1000f)) }
+        val settings = InputSettings(InputConfig(pointerSpeed = 1f, scrollSpeed = 1f))
+        val pipeline = InputPipeline(sink, cursor, LockController(), settings)
+
+        pipeline.dispatch(2, GestureAction.Move(10f, 0f))
+        pipeline.dispatch(2, GestureAction.Scroll(0f, 10f))
+
+        settings.update(InputConfig(invertScroll = true, pointerSpeed = 2f, scrollSpeed = 2f))
+
+        pipeline.dispatch(2, GestureAction.Move(10f, 0f))
+        pipeline.dispatch(2, GestureAction.Scroll(0f, 10f))
+
+        val moves = sink.calls.filter { it.name == "moveCursor" }
+        assertEquals(510f, moves[0].args[1] as Float, 0.0001f)
+        assertEquals(530f, moves[1].args[1] as Float, 0.0001f)
+
+        val scrolls = sink.calls.filter { it.name == "scroll" }
+        assertEquals(10f, scrolls[0].args[4] as Float, 0.0001f)
+        assertEquals(-20f, scrolls[1].args[4] as Float, 0.0001f)
+    }
+
+    @Test fun dragMoveUsesPointerSpeed() {
+        val sink = FakeInputSink()
+        val cursor = CursorController(1f).apply { setBounds(2, Bounds(1000f, 1000f)) }
+        val settings = InputSettings(InputConfig(pointerSpeed = 2f))
+        val pipeline = InputPipeline(sink, cursor, LockController(), settings)
+        pipeline.dispatch(2, GestureAction.DragStart)
+        pipeline.dispatch(2, GestureAction.DragMove(10f, 0f))
+        val move = sink.calls.single { it.name == "moveCursor" }
+        assertEquals(520f, move.args[1] as Float, 0.0001f)
+    }
 }
