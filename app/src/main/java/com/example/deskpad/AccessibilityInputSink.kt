@@ -5,7 +5,9 @@ import android.accessibilityservice.GestureDescription
 import android.accessibilityservice.GestureDescription.StrokeDescription
 import android.graphics.Path
 import android.util.Log
+import com.example.deskpad.core.InFlightGestures
 import com.example.deskpad.core.InputSink
+import com.example.deskpad.core.LockController
 import kotlin.math.abs
 
 /**
@@ -26,6 +28,7 @@ import kotlin.math.abs
 class AccessibilityInputSink(
     private val service: AccessibilityService,
     private val overlay: CursorOverlay,
+    private val lock: LockController,
 ) : InputSink {
 
     private var boundsW = Float.MAX_VALUE
@@ -53,6 +56,7 @@ class AccessibilityInputSink(
     private var scrollX = 0f
     private var scrollY = 0f
     private var scrollDisplayId = INVALID
+    private val inFlight = InFlightGestures()
 
     fun setDisplayBounds(width: Float, height: Float) {
         boundsW = width
@@ -61,6 +65,7 @@ class AccessibilityInputSink(
 
     override fun moveCursor(displayId: Int, x: Float, y: Float) {
         overlay.moveTo(x, y)
+        if (lock.isLocked) return
         // While a primary press is held, cursor movement means a drag (the pipeline only calls
         // moveCursor during a press for DragMove) — so start the drag on the first move, then follow.
         if (pressing) {
@@ -72,6 +77,10 @@ class AccessibilityInputSink(
 
     override fun button(displayId: Int, x: Float, y: Float, primary: Boolean, down: Boolean) {
         overlay.moveTo(x, y)
+        if (lock.isLocked) {
+            abortForLock()
+            return
+        }
         if (primary) {
             if (down) {
                 pressing = true; startX = x; startY = y; dragDisplayId = displayId
@@ -89,10 +98,26 @@ class AccessibilityInputSink(
         }
     }
 
+    /**
+     * Drop queued scroll and lift any live drag. Called when the user locks input so a gesture
+     * already in flight cannot keep driving the desktop.
+     */
+    fun abortForLock() {
+        pressing = false
+        scrollAccum = 0f
+        inFlight.clearScroll()
+        if (dragging) {
+            dragEnd = true
+            if (!dragInFlight && !closing) advanceDrag()
+        }
+    }
+
     // ---- live drag (continued gesture strokes) ----
 
     private fun beginDrag(displayId: Int, x: Float, y: Float) {
+        if (lock.isLocked) return
         dragging = true; dragEnd = false; closing = false
+        inFlight.startDrag()
         dragLastX = x; dragLastY = y; dragToX = x; dragToY = y
         // The initial stroke presses down and must be non-degenerate; it stays down (willContinue).
         val path = Path().apply { moveTo(clampX(x), clampY(y)); lineTo(clampX(x) + 1f, clampY(y) + 1f) }
@@ -101,6 +126,9 @@ class AccessibilityInputSink(
     }
 
     private fun advanceDrag() {
+        if (lock.isLocked && !dragEnd && !closing) {
+            dragEnd = true
+        }
         val prev = dragStroke ?: return
         val willContinue = !dragEnd
         if (!willContinue) closing = true
@@ -133,15 +161,30 @@ class AccessibilityInputSink(
 
     private fun onDragSegmentDone() {
         if (!dragging) return
+        if (lock.isLocked) {
+            when {
+                closing -> endDragState()
+                else -> {
+                    dragEnd = true
+                    advanceDrag()
+                }
+            }
+            return
+        }
         when {
             closing -> endDragState()          // the lifting segment finished — drag is over
             dragEnd -> advanceDrag()           // release requested — dispatch the lifting segment
+            !inFlight.mayContinueDrag(lock) -> {
+                dragEnd = true
+                advanceDrag()
+            }
             else -> advanceDrag()              // follow the finger, or hold in place to stay down
         }
     }
 
     private fun endDragState() {
         dragging = false; dragEnd = false; closing = false; dragStroke = null
+        inFlight.endDrag()
     }
 
     /**
@@ -149,15 +192,30 @@ class AccessibilityInputSink(
      * only when none is in flight, and its completion drains whatever accumulated while it ran.
      */
     override fun scroll(displayId: Int, x: Float, y: Float, hScroll: Float, vScroll: Float) {
+        if (lock.isLocked) {
+            scrollAccum = 0f
+            inFlight.clearScroll()
+            return
+        }
         scrollDisplayId = displayId
         scrollX = x; scrollY = y
         scrollAccum += vScroll
+        inFlight.queueScroll()
         dispatchScrollIfIdle()
     }
 
     private fun dispatchScrollIfIdle() {
+        if (lock.isLocked) {
+            scrollAccum = 0f
+            inFlight.clearScroll()
+            return
+        }
         if (scrollInFlight) return
-        if (abs(scrollAccum) < MIN_SCROLL) return
+        if (abs(scrollAccum) < MIN_SCROLL) {
+            inFlight.clearScroll()
+            return
+        }
+        if (!inFlight.mayDispatchScroll(lock) && scrollAccum == 0f) return
         val displayId = scrollDisplayId
         if (displayId == INVALID) return
 
@@ -175,8 +233,24 @@ class AccessibilityInputSink(
         scrollInFlight = true
         val started = try {
             service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
-                override fun onCompleted(d: GestureDescription?) { scrollInFlight = false; dispatchScrollIfIdle() }
-                override fun onCancelled(d: GestureDescription?) { scrollInFlight = false; dispatchScrollIfIdle() }
+                override fun onCompleted(d: GestureDescription?) {
+                    scrollInFlight = false
+                    if (lock.isLocked) {
+                        scrollAccum = 0f
+                        inFlight.clearScroll()
+                    } else {
+                        dispatchScrollIfIdle()
+                    }
+                }
+                override fun onCancelled(d: GestureDescription?) {
+                    scrollInFlight = false
+                    if (lock.isLocked) {
+                        scrollAccum = 0f
+                        inFlight.clearScroll()
+                    } else {
+                        dispatchScrollIfIdle()
+                    }
+                }
             }, null)
         } catch (t: Throwable) {
             Log.e(TAG, "scroll gesture failed", t); false
