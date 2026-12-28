@@ -37,12 +37,14 @@ com.example.deskpad
 │   ├── TextTargetSession.kt  verified text buffer; cleared on mismatch / display change
 │   ├── InFlightGuard.kt      pending Enter / drag / scroll abort helpers
 │   ├── DisplayTargetResolver resolves which display is the external one
+│   ├── AccessibilityAutoDisablePolicy  when DeskPad may call disableSelf()
 │   ├── KeyMapper.kt          character/modifier mapping helpers
 │   └── Geometry.kt           Point, Bounds
 │
 └── (Android layer)           ← the only place android.* lives
     ├── DeskPadA11yService.kt  the hub: owns the pipeline, tracks the display, does the keyboard
     ├── AccessibilityInputSink actually dispatches gestures (tap/drag/scroll) to the display
+    ├── AccessibilityEnablement / AccessibilitySettingsStore  enabled-state, disableSelf, prefs
     ├── CursorOverlay.kt       the overlay window on the external display
     ├── CursorView.kt          draws the cursor
     ├── TouchpadView.kt        captures phone touches → PadFrames
@@ -162,6 +164,22 @@ The repo includes a small `InputMethodService`. It is **not** on the main typing
 through the accessibility service as described above, so users don't enable a keyboard. The IME is
 kept as a fallback/experiment for a future path (an IME bound to the desktop field could send real
 key events); it is inert unless explicitly selected as the system keyboard.
+
+## Accessibility auto-disable
+
+Banking and payment apps often refuse to launch while any AccessibilityService is enabled. DeskPad
+therefore turns its own service off with `disableSelf()` when it is no longer in use:
+
+- `MainActivity.onStop` (Home, app switch), unless the stop is a configuration change or the user
+  just opened Accessibility Settings to turn DeskPad on;
+- the activity finishing / leaving recents;
+- the external display disconnecting.
+
+The decision lives in framework-free `AccessibilityAutoDisablePolicy`. A persisted setting
+(default **on**) can keep the service running in the background. The user can also turn the
+service off immediately from the in-app settings overlay. After it is off, opening DeskPad shows a
+one-tap banner that jumps to `Settings.ACTION_ACCESSIBILITY_SETTINGS`; `onResume` refreshes the
+enabled state so the banner disappears as soon as the service is back.
 
 ## Permissions summary
 

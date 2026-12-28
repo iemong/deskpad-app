@@ -12,12 +12,14 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.deskpad.core.AccessibilityDisableTrigger
 import com.example.deskpad.core.Bounds
 import com.example.deskpad.core.ClickCapturePolicy
 import com.example.deskpad.core.CursorController
 import com.example.deskpad.core.DisplayInfo
 import com.example.deskpad.core.DisplaySessionTracker
 import com.example.deskpad.core.DisplayTargetResolver
+import com.example.deskpad.core.ExternalDisplayDisconnectDetector
 import com.example.deskpad.core.FieldIdentity
 import com.example.deskpad.core.FieldRect
 import com.example.deskpad.core.GestureRecognizer
@@ -53,6 +55,7 @@ class DeskPadA11yService : AccessibilityService() {
     private val resolver = DisplayTargetResolver()
     private val session = TextTargetSession()
     private val displaySession = DisplaySessionTracker()
+    private val displayDisconnect = ExternalDisplayDisconnectDetector()
     private val pendingEnter = PendingWork()
 
     private lateinit var overlay: CursorOverlay
@@ -427,6 +430,12 @@ class DeskPadA11yService : AccessibilityService() {
             overlay.detach()
         }
         notifyState()
+        if (displayDisconnect.onExternalPresent(external != null)) {
+            AccessibilityEnablement.maybeDisable(
+                this,
+                AccessibilityDisableTrigger.EXTERNAL_DISPLAY_DISCONNECTED,
+            )
+        }
     }
 
     private fun resolveExternal(): DisplayInfo? =
