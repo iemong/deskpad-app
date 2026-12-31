@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!--
+      Time-dependent version checks would turn an untouched PR red when a new
+      Gradle/AGP/SDK is published. Dependency bumps stay a deliberate change.
+    -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+    <!-- Adaptive launcher icons must stay in mipmap-anydpi-v26; anydpi without v26 does not package. -->
+    <issue id="ObsoleteSdkInt" severity="ignore" />
+</lint>

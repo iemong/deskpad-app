@@ -3,9 +3,11 @@
 
     <application
         android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="DeskPad"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.DeskPad">
 
@@ -25,7 +27,7 @@
             android:name=".DeskPadA11yService"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="DeskPad"
+            android:label="@string/app_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -39,7 +41,7 @@
         <service
             android:name=".DeskPadIme"
             android:exported="true"
-            android:label="DeskPad Keyboard"
+            android:label="@string/ime_label"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />

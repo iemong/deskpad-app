@@ -85,8 +85,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         palette = Palette(this)
-        window.statusBarColor = palette.bg
-        window.navigationBarColor = palette.bg
         inputSettingsStore = InputSettingsStore(this)
         accessibilitySettingsStore = AccessibilitySettingsStore(this)
         inputConfig = inputSettingsStore.load()
@@ -145,11 +143,11 @@ class MainActivity : Activity() {
         }
         if (!enabled) {
             setStatusDot(palette.warn)
-            statusText.text = "Accessibility is off · tap Enable to turn DeskPad on"
+            statusText.text = getString(R.string.status_a11y_off)
             touchpad.onPadFrame = null
         } else if (service == null) {
             setStatusDot(palette.warn)
-            statusText.text = "Starting DeskPad Accessibility…"
+            statusText.text = getString(R.string.status_a11y_starting)
         }
         if (::manualDisableButton.isInitialized) {
             manualDisableButton.visibility = if (enabled) View.VISIBLE else View.GONE
@@ -182,12 +180,19 @@ class MainActivity : Activity() {
         val ready = s.external != null
         setStatusDot(if (ready) palette.good else palette.warn)
         statusText.text = when {
-            s.external == null -> "Enabled · connect a display (Desktop mode)"
-            else -> "Ready · display ${s.external.id} · ${s.external.width}×${s.external.height}"
+            s.external == null -> getString(R.string.status_connect_display)
+            else -> getString(
+                R.string.status_ready,
+                s.external.id,
+                s.external.width,
+                s.external.height,
+            )
         }
         lockButton.setImageResource(if (s.locked) R.drawable.ic_lock else R.drawable.ic_lock_open)
         lockButton.setColorFilter(if (s.locked) palette.warn else palette.muted)
-        lockButton.contentDescription = if (s.locked) "Touchpad locked" else "Lock touchpad"
+        lockButton.contentDescription = getString(
+            if (s.locked) R.string.cd_locked else R.string.cd_lock,
+        )
         lockOverlay.visibility = if (s.locked) View.VISIBLE else View.GONE
         if (::reenableBanner.isInitialized) reenableBanner.visibility = View.GONE
         updatePadInsets()
@@ -197,7 +202,7 @@ class MainActivity : Activity() {
         launchingAccessibilitySettings = true
         try {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "Enable “DeskPad”, then return here", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.toast_enable_a11y, Toast.LENGTH_LONG).show()
         } catch (t: RuntimeException) {
             launchingAccessibilitySettings = false
             throw t
@@ -250,9 +255,9 @@ class MainActivity : Activity() {
     private fun refreshKbStatus() {
         if (!::kbStatus.isInitialized) return
         val svc = service
-        if (svc == null) { setKb("enable DeskPad accessibility first", palette.warn); return }
+        if (svc == null) { setKb(getString(R.string.kb_need_a11y), palette.warn); return }
         val diag = svc.keyboardDiagnostics()
-        setKb(diag, if (diag.startsWith("●")) palette.good else palette.warn)
+        setKb(diag.message, if (diag.ready) palette.good else palette.warn)
         if (svc.isPasswordField) hideKeyPreview()
     }
 
@@ -276,7 +281,7 @@ class MainActivity : Activity() {
             elevation = dp(10).toFloat()
         }
         kbStatus = TextView(this).apply {
-            text = "click a desktop text field first"
+            text = getString(R.string.kb_click_field_first)
             setTextColor(palette.muted); textSize = 12f
             setPadding(dp(8), 0, 0, dp(4))
         }
@@ -297,7 +302,7 @@ class MainActivity : Activity() {
                 rowsContainer.addView(keyRow("1234567890"))
                 rowsContainer.addView(keyRow("@#\$_&-+()/"))
                 rowsContainer.addView(row {
-                    addView(specialKey("=\\<", 1.5f) { page = MORE_SYMBOLS; populateRows() })
+                    addView(specialKey(getString(R.string.key_more_symbols), 1.5f) { page = MORE_SYMBOLS; populateRows() })
                     for (c in "*\"':;!?") addView(charKey(c))
                     addView(backspaceKey())
                 })
@@ -306,7 +311,7 @@ class MainActivity : Activity() {
                 rowsContainer.addView(keyRow("~`|•√π÷×¶∆"))
                 rowsContainer.addView(keyRow("£¢€¥^°={}"))
                 rowsContainer.addView(row {
-                    addView(specialKey("?123", 1.5f) { page = SYMBOLS; populateRows() })
+                    addView(specialKey(getString(R.string.key_symbols), 1.5f) { page = SYMBOLS; populateRows() })
                     for (c in "\\©®™℅[]") addView(charKey(c))
                     addView(backspaceKey())
                 })
@@ -315,7 +320,7 @@ class MainActivity : Activity() {
                 rowsContainer.addView(keyRow("qwertyuiop"))
                 rowsContainer.addView(centeredKeyRow("asdfghjkl"))
                 rowsContainer.addView(row {
-                    shiftKey = iconKey(R.drawable.ic_shift, 1.5f, "Shift") {
+                    shiftKey = iconKey(R.drawable.ic_shift, 1.5f, getString(R.string.cd_shift)) {
                         shiftOn = !shiftOn; refreshShift()
                     }
                     addView(shiftKey)
@@ -331,25 +336,25 @@ class MainActivity : Activity() {
     /** Gboard-style bottom row: mode-switch · comma · wide space · period · enter. */
     private fun bottomRow() = row {
         if (page == LETTERS) {
-            addView(specialKey("?123", 1.5f) { page = SYMBOLS; shiftOn = false; populateRows() })
+            addView(specialKey(getString(R.string.key_symbols), 1.5f) { page = SYMBOLS; shiftOn = false; populateRows() })
         } else {
-            addView(specialKey("ABC", 1.5f) { page = LETTERS; populateRows() })
+            addView(specialKey(getString(R.string.key_abc), 1.5f) { page = LETTERS; populateRows() })
         }
         addView(charKey(if (page == MORE_SYMBOLS) '<' else ','))
-        addView(specialKey("space", 5f) { onKey(' ') })
+        addView(specialKey(getString(R.string.key_space), 5f) { onKey(' ') })
         addView(charKey(if (page == MORE_SYMBOLS) '>' else '.'))
-        addView(iconKey(R.drawable.ic_enter, 1.5f, "Enter") { if (!locked()) service?.enter() })
+        addView(iconKey(R.drawable.ic_enter, 1.5f, getString(R.string.cd_enter)) { if (!locked()) service?.enter() })
     }
 
-    private fun backspaceKey() = iconKey(R.drawable.ic_backspace, 1.5f, "Backspace") {
+    private fun backspaceKey() = iconKey(R.drawable.ic_backspace, 1.5f, getString(R.string.cd_backspace)) {
         if (!locked()) service?.backspace()
     }
 
     private fun actionsRow() = row {
-        addView(specialKey("Copy", 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_COPY) })
-        addView(specialKey("Paste", 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_PASTE) })
-        addView(specialKey("Cut", 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_CUT) })
-        addView(specialKey("All", 1f) { if (!locked()) service?.selectAll() })
+        addView(specialKey(getString(R.string.key_copy), 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_COPY) })
+        addView(specialKey(getString(R.string.key_paste), 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_PASTE) })
+        addView(specialKey(getString(R.string.key_cut), 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_CUT) })
+        addView(specialKey(getString(R.string.key_select_all), 1f) { if (!locked()) service?.selectAll() })
     }
 
     private val letterKeys = mutableListOf<Button>()
@@ -391,10 +396,19 @@ class MainActivity : Activity() {
                     MotionEvent.ACTION_DOWN -> {
                         hapticTap(v)
                         if (service?.shouldShowKeyPreview != false) showKeyPreview(v, displayLabel(c))
+                        false
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hideKeyPreview()
+                    MotionEvent.ACTION_UP -> {
+                        hideKeyPreview()
+                        v.performClick()
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        hideKeyPreview()
+                        false
+                    }
+                    else -> false
                 }
-                false // don't consume — let the button fire its click (the actual keystroke)
             }
         }
         if (c in 'a'..'z') letterKeys.add(b)
@@ -558,16 +572,16 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) }
         })
         header.addView(TextView(this).apply {
-            text = "Turn on DeskPad Accessibility"
+            text = getString(R.string.banner_title)
             setTextColor(palette.text); textSize = 16f; typeface = Typeface.DEFAULT_BOLD
         })
         card.addView(header)
         card.addView(TextView(this).apply {
-            text = "Needed to drive the external display. Banking apps may block launch while it stays on, so DeskPad turns it off when you leave."
+            text = getString(R.string.banner_body)
             setTextColor(palette.muted); textSize = 13f
             setPadding(0, dp(8), 0, dp(12))
         })
-        card.addView(filledButton("Enable Accessibility", palette.accent, palette.onAccent) {
+        card.addView(filledButton(getString(R.string.banner_enable), palette.accent, palette.onAccent) {
             openAccessibilitySettings()
         }.apply {
             layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
@@ -598,14 +612,14 @@ class MainActivity : Activity() {
         }
         chip.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
         statusText = TextView(this).apply {
-            text = "Starting…"; setTextColor(palette.text); textSize = 13f
+            text = getString(R.string.status_starting); setTextColor(palette.text); textSize = 13f
             maxLines = 2
         }
         chip.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
         bar.addView(chip, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(8) })
-        bar.addView(iconButton(R.drawable.ic_settings, "Settings") { toggleSettings() })
-        bar.addView(iconButton(R.drawable.ic_keyboard, "Keyboard") { toggleKeyboard() })
-        lockButton = iconButton(R.drawable.ic_lock_open, "Lock touchpad") { service?.setLocked(true) }
+        bar.addView(iconButton(R.drawable.ic_settings, getString(R.string.cd_settings)) { toggleSettings() })
+        bar.addView(iconButton(R.drawable.ic_keyboard, getString(R.string.cd_keyboard)) { toggleKeyboard() })
+        lockButton = iconButton(R.drawable.ic_lock_open, getString(R.string.cd_lock)) { service?.setLocked(true) }
         bar.addView(lockButton)
         return bar
     }
@@ -624,28 +638,28 @@ class MainActivity : Activity() {
             elevation = dp(12).toFloat()
         }
         card.addView(TextView(this).apply {
-            text = "DeskPad settings"
+            text = getString(R.string.settings_title)
             setTextColor(palette.text)
             textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
         })
         card.addView(TextView(this).apply {
-            text = "Changes apply immediately and are saved."
+            text = getString(R.string.settings_subtitle)
             setTextColor(palette.muted)
             textSize = 13f
             setPadding(0, dp(4), 0, dp(16))
         })
 
-        card.addView(sectionLabel("Trackpad"))
+        card.addView(sectionLabel(getString(R.string.settings_section_trackpad)))
         val trackpadGroup = groupCard()
-        invertScrollSwitch = settingSwitch("Invert scroll direction") { checked ->
+        invertScrollSwitch = settingSwitch(getString(R.string.settings_invert_scroll)) { checked ->
             if (!bindingSettings) commitSettings(inputConfig.copy(invertScroll = checked))
         }
         trackpadGroup.addView(invertScrollSwitch)
-        trackpadGroup.addView(hintText("On: two-finger swipe matches content (natural)."))
+        trackpadGroup.addView(hintText(getString(R.string.settings_invert_scroll_hint)))
 
         pointerSpeedValue = valueChip()
-        trackpadGroup.addView(speedHeader("Pointer speed", pointerSpeedValue).apply {
+        trackpadGroup.addView(speedHeader(getString(R.string.settings_pointer_speed), pointerSpeedValue).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8)
         })
         pointerSpeedBar = speedBar(InputConfig.MIN_POINTER_SPEED, InputConfig.MAX_POINTER_SPEED) { speed ->
@@ -654,7 +668,7 @@ class MainActivity : Activity() {
         trackpadGroup.addView(pointerSpeedBar)
 
         scrollSpeedValue = valueChip()
-        trackpadGroup.addView(speedHeader("Scroll speed", scrollSpeedValue).apply {
+        trackpadGroup.addView(speedHeader(getString(R.string.settings_scroll_speed), scrollSpeedValue).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
         })
         scrollSpeedBar = speedBar(InputConfig.MIN_SCROLL_SPEED, InputConfig.MAX_SCROLL_SPEED) { speed ->
@@ -663,17 +677,17 @@ class MainActivity : Activity() {
         trackpadGroup.addView(scrollSpeedBar)
         card.addView(trackpadGroup)
 
-        card.addView(sectionLabel("Accessibility").apply {
+        card.addView(sectionLabel(getString(R.string.settings_section_a11y)).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
         })
         val a11yGroup = groupCard()
-        autoDisableSwitch = settingSwitch("Auto-disable when leaving") { checked ->
+        autoDisableSwitch = settingSwitch(getString(R.string.settings_auto_disable)) { checked ->
             if (!bindingSettings) toggleAutoDisable(checked)
         }
         a11yGroup.addView(autoDisableSwitch)
-        a11yGroup.addView(hintText("On: Accessibility turns off when you leave DeskPad, close it, or unplug the display."))
+        a11yGroup.addView(hintText(getString(R.string.settings_auto_disable_hint)))
         manualDisableButton = filledButton(
-            "Turn off Accessibility",
+            getString(R.string.settings_turn_off_a11y),
             palette.dangerSurface,
             palette.dangerText,
         ) { turnOffAccessibility() }
@@ -687,8 +701,8 @@ class MainActivity : Activity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(0, dp(16), 0, 0)
         }
-        actions.addView(outlineButton("Reset") { commitSettings(InputConfig()) })
-        actions.addView(filledButton("Done", palette.accent, palette.onAccent) {
+        actions.addView(outlineButton(getString(R.string.settings_reset)) { commitSettings(InputConfig()) })
+        actions.addView(filledButton(getString(R.string.settings_done), palette.accent, palette.onAccent) {
             settingsOverlay.visibility = View.GONE
         }.apply {
             (layoutParams as? LinearLayout.LayoutParams)?.marginStart = dp(8)
@@ -806,7 +820,7 @@ class MainActivity : Activity() {
         bindSettingsUi(inputConfig)
     }
 
-    private fun formatSpeed(speed: Float) = String.format("%.1f×", speed)
+    private fun formatSpeed(speed: Float) = getString(R.string.speed_value, speed)
 
     private fun speedSteps(min: Float, max: Float) = ((max - min) / SPEED_STEP).roundToInt()
 
@@ -833,16 +847,20 @@ class MainActivity : Activity() {
             }
         })
         col.addView(TextView(this).apply {
-            text = "Touchpad locked"; setTextColor(palette.text); textSize = 18f
+            text = getString(R.string.lock_title); setTextColor(palette.text); textSize = 18f
             typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
         })
         col.addView(TextView(this).apply {
-            text = "No input reaches the desktop."
+            text = getString(R.string.lock_body)
             setTextColor(palette.muted); textSize = 13f; gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(18))
         })
-        col.addView(filledButton("Hold to unlock", palette.surfaceAlt, palette.text) { }.apply {
-            setOnTouchListener { _, e -> onUnlockTouch(e); true }
+        col.addView(filledButton(getString(R.string.lock_hold_unlock), palette.surfaceAlt, palette.text) { }.apply {
+            setOnTouchListener { v, e ->
+                onUnlockTouch(e)
+                if (e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                true
+            }
             minWidth = dp(180)
         })
         overlay.addView(col, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))

@@ -31,7 +31,7 @@ class DeskPadIme : InputMethodService() {
     }
 
     override fun onCreateInputView(): View = TextView(this).apply {
-        text = "DeskPad keyboard active — type on your phone"
+        text = getString(R.string.ime_active)
         setBackgroundColor(0xFF151C26.toInt())
         setTextColor(0xFFD7DEE7.toInt())
         textSize = 13f

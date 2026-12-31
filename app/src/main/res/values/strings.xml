@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DeskPad</string>
+
+    <string name="status_starting">Starting…</string>
+    <string name="status_a11y_off">Accessibility is off · tap Enable to turn DeskPad on</string>
+    <string name="status_a11y_starting">Starting DeskPad Accessibility…</string>
+    <string name="status_connect_display">Enabled · connect a display (Desktop mode)</string>
+    <string name="status_ready">Ready · display %1$d · %2$d×%3$d</string>
+
+    <string name="toast_enable_a11y">Enable “DeskPad”, then return here</string>
+
+    <string name="kb_need_a11y">enable DeskPad accessibility first</string>
+    <string name="kb_click_field_first">click a desktop text field first</string>
+    <string name="kb_no_external_display">a11y sees displays %1$s — external display not visible</string>
+    <string name="kb_password_field">password field — DeskPad will not type or preview characters</string>
+    <string name="kb_field_ready">● field ready on display %1$s — type</string>
+    <string name="kb_click_field_on_display">sees display %1$s — click a text field there</string>
+
+    <string name="banner_title">Turn on DeskPad Accessibility</string>
+    <string name="banner_body">Needed to drive the external display. Banking apps may block launch while it stays on, so DeskPad turns it off when you leave.</string>
+    <string name="banner_enable">Enable Accessibility</string>
+
+    <string name="settings_title">DeskPad settings</string>
+    <string name="settings_subtitle">Changes apply immediately and are saved.</string>
+    <string name="settings_section_trackpad">Trackpad</string>
+    <string name="settings_invert_scroll">Invert scroll direction</string>
+    <string name="settings_invert_scroll_hint">On: two-finger swipe matches content (natural).</string>
+    <string name="settings_pointer_speed">Pointer speed</string>
+    <string name="settings_scroll_speed">Scroll speed</string>
+    <string name="settings_section_a11y">Accessibility</string>
+    <string name="settings_auto_disable">Auto-disable when leaving</string>
+    <string name="settings_auto_disable_hint">On: Accessibility turns off when you leave DeskPad, close it, or unplug the display.</string>
+    <string name="settings_turn_off_a11y">Turn off Accessibility</string>
+    <string name="settings_reset">Reset</string>
+    <string name="settings_done">Done</string>
+    <string name="speed_value">%1$.1f×</string>
+
+    <string name="lock_title">Touchpad locked</string>
+    <string name="lock_body">No input reaches the desktop.</string>
+    <string name="lock_hold_unlock">Hold to unlock</string>
+
+    <string name="cd_settings">Settings</string>
+    <string name="cd_keyboard">Keyboard</string>
+    <string name="cd_lock">Lock touchpad</string>
+    <string name="cd_locked">Touchpad locked</string>
+    <string name="cd_shift">Shift</string>
+    <string name="cd_enter">Enter</string>
+    <string name="cd_backspace">Backspace</string>
+
+    <string name="key_space">space</string>
+    <string name="key_abc">ABC</string>
+    <string name="key_symbols">\?123</string>
+    <string name="key_more_symbols">=\\&lt;</string>
+    <string name="key_copy">Copy</string>
+    <string name="key_paste">Paste</string>
+    <string name="key_cut">Cut</string>
+    <string name="key_select_all">All</string>
+
+    <string name="ime_label">DeskPad Keyboard</string>
+    <string name="ime_active">DeskPad keyboard active — type on your phone</string>
+</resources>

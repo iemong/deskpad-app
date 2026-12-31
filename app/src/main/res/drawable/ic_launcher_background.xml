@@ -13,8 +13,8 @@
                 android:startY="8"
                 android:endX="96"
                 android:endY="104"
-                android:startColor="#1A3A52"
-                android:endColor="#0B1220" />
+                android:startColor="@color/launcher_bg_start"
+                android:endColor="@color/launcher_bg_end" />
         </aapt:attr>
     </path>
     <!-- Soft disc so the mark sits on a quiet stage after the adaptive mask. -->

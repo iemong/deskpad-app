@@ -158,6 +158,7 @@ No third-party runtime dependencies.
 export ANDROID_HOME=/path/to/android-sdk
 
 ./gradlew :app:testDebugUnitTest    # run the core unit tests
+./gradlew :app:lintDebug            # Android Lint (warnings fail the build)
 ./gradlew :app:assembleDebug        # -> app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease      # signed release (needs keystore.properties, see below)
 ```
@@ -174,6 +175,31 @@ Drag/tap timings remain constants in `AccessibilityInputSink`.
 **Design:** see [ARCHITECTURE.md](ARCHITECTURE.md) for how it all fits together — the pure `core/`
 pipeline, the accessibility techniques (coordinate-based typing, send-on-Enter, live drag), and the
 threading model.
+
+## Continuous integration
+
+Pull requests and pushes to `main` run a single required check named **CI**. A green **CI**
+result means:
+
+- the Gradle Wrapper JAR checksum is valid, and `gradle-wrapper.properties` still pins the
+  distribution SHA-256;
+- the framework-free `core/` JUnit tests pass;
+- Android Lint (`lintDebug`) reports no errors or warnings, except time-dependent version
+  checks (`GradleDependency`, `NewerVersionAvailable`, `AndroidGradlePluginVersion`,
+  `OldTargetApi`, and `ObsoleteSdkInt` for the adaptive-icon `mipmap-anydpi-v26` folder);
+- the debug APK and an unsigned release APK both build;
+- project invariants hold: `core/` stays free of Android imports, and the manifest does not
+  declare `INTERNET`, `SYSTEM_ALERT_WINDOW`, or `FOREGROUND_SERVICE`.
+
+Instrumented / emulator tests are not part of this gate. DeskPad drives a real external
+Desktop-mode display through Accessibility, which GitHub-hosted runners cannot exercise
+reliably; the gesture, lock, and text-target logic is covered by the JVM tests.
+
+The debug APK is uploaded as the `deskpad-debug-apk` artifact. When **CI** fails, test and
+lint reports are uploaded as `deskpad-ci-reports`.
+
+After **CI** is set as a required status check on `main`, a pull request auto-merges once
+that check is green.
 
 ---
 
