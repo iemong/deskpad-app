@@ -28,6 +28,20 @@ class CursorControllerTest {
         assertEquals(Point(520f, 250f), c.move(2, 10f, 0f))
     }
 
+    @Test fun liveSensitivityChangeAppliesOnNextMove() {
+        val c = CursorController(1f).apply { setBounds(2, Bounds(1000f, 500f)) }
+        c.move(2, 10f, 0f) // -> (510, 250)
+        c.setSensitivity(2f)
+        assertEquals(Point(530f, 250f), c.move(2, 10f, 0f))
+    }
+
+    @Test fun sensitivityIsClamped() {
+        val c = CursorController(99f).apply { setBounds(2, Bounds(1000f, 500f)) }
+        assertEquals(InputConfig.MAX_POINTER_SPEED, c.sensitivity, 0.0001f)
+        c.setSensitivity(0.01f)
+        assertEquals(InputConfig.MIN_POINTER_SPEED, c.sensitivity, 0.0001f)
+    }
+
     @Test fun reRegisteringSameBoundsKeepsPosition() {
         val c = centered()
         c.move(2, 100f, -30f) // -> (600, 220)

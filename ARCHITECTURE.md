@@ -32,6 +32,7 @@ com.example.deskpad
 │   ├── InputPipeline.kt      GestureAction → InputSink calls, gated by the lock
 │   ├── InputSink.kt          the interface the pipeline drives (implemented by the Android layer)
 │   ├── CursorController.kt   cursor position/sensitivity per display, clamped to bounds
+│   ├── InputConfig.kt        pointer/scroll speed + invert; defaults, clamp, live holder
 │   ├── LockController.kt     the freeze-all-input safety gate
 │   ├── FieldIdentity.kt      clicked-field identity + password/submit policies
 │   ├── TextTargetSession.kt  verified text buffer; cleared on mismatch / display change
@@ -46,7 +47,8 @@ com.example.deskpad
     ├── CursorOverlay.kt       the overlay window on the external display
     ├── CursorView.kt          draws the cursor
     ├── TouchpadView.kt        captures phone touches → PadFrames
-    ├── MainActivity.kt        UI: full-bleed trackpad, on-screen keyboard, lock button
+    ├── MainActivity.kt        UI: full-bleed trackpad, on-screen keyboard, lock, settings
+    ├── InputSettingsStore.kt  SharedPreferences adapter for InputConfig
     └── DeskPadIme.kt          a bundled IME (not on the main path; see "Keyboard")
 ```
 
@@ -71,6 +73,8 @@ TouchpadView          GestureRecognizer        InputPipeline           Accessibi
    `Move`, `LeftClick`, `RightClick`, `Scroll`, `DragStart/DragMove/DragEnd`.
 3. **`InputPipeline`** translates each action into `InputSink` calls, advancing the
    `CursorController` and **gating everything through `LockController`** (locked ⇒ no-op).
+   It reads the live `InputSettings` on every dispatch: pointer speed scales cursor/drag
+   deltas, and scroll deltas are scaled and optionally inverted.
 4. **`AccessibilityInputSink`** (the sink) performs the real work: it repositions the
    `CursorOverlay` and dispatches touch gestures to the external `displayId`.
 
@@ -143,7 +147,15 @@ There is no OS mouse pointer on the desktop, so DeskPad draws its own. `CursorOv
 `TYPE_ACCESSIBILITY_OVERLAY` window to the external display (via `createDisplayContext`) and
 `CursorView` paints the pointer. This needs no "draw over other apps" permission. `CursorController`
 keeps the position and must **preserve it across display changes** (don't re-center on every
-`onDisplayChanged`).
+`onDisplayChanged`). Pointer speed is a live sensitivity on the same controller, so a settings
+change takes effect on the next move without recentring.
+
+## Settings
+
+`InputConfig` holds invert-scroll plus pointer and scroll speed, with defaults and clamp bounds.
+`MainActivity` shows a settings overlay from the ⚙ button, writes `SharedPreferences` through
+`InputSettingsStore`, and pushes the sanitized config into `DeskPadA11yService`. The service
+updates `InputSettings` and `CursorController` immediately — no service restart.
 
 ## Safety: the lock
 
