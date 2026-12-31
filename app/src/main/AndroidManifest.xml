@@ -7,7 +7,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="DeskPad"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.DeskPad">
 
         <activity
             android:name=".MainActivity"
@@ -24,6 +24,7 @@
         <service
             android:name=".DeskPadA11yService"
             android:exported="true"
+            android:icon="@mipmap/ic_launcher"
             android:label="DeskPad"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#FFF3F5F8</color>
+    <color name="pad_bg">#FFE7EDF3</color>
+    <color name="pad_surface">#FFF7F9FB</color>
+    <color name="pad_stroke">#FFC9D3DE</color>
+    <color name="app_surface">#FFFFFFFF</color>
+    <color name="app_surface_alt">#FFF0F3F7</color>
+    <color name="app_stroke">#FFD5DDE6</color>
+    <color name="text_primary">#FF1A2330</color>
+    <color name="text_muted">#FF5C6B7A</color>
+    <color name="accent">#FF0F9F6E</color>
+    <color name="accent_dim">#FF0C7A54</color>
+    <color name="on_accent">#FFFFFFFF</color>
+    <color name="warn">#FFB58112</color>
+    <color name="good">#FF0F9F6E</color>
+    <color name="danger_surface">#FFF6E4DE</color>
+    <color name="danger_text">#FF8C3B2A</color>
+    <color name="overlay_scrim">#990B0F14</color>
+    <color name="lock_scrim">#CC0B0F14</color>
+    <color name="key_fill">#FFFFFFFF</color>
+    <color name="key_special">#FFE4EAF0</color>
+    <color name="key_preview">#FFFFFFFF</color>
+    <color name="shift_on">#FFD5EDE3</color>
+    <color name="keyboard_bg">#FFE8EDF2</color>
+    <color name="banner_bg">#F2FFFFFF</color>
+    <color name="icon_button_bg">#FFE8EDF2</color>
+    <color name="switch_thumb_off">#FF8B97A6</color>
+    <color name="switch_track_off">#FFC9D3DE</color>
+    <color name="launcher_bg_start">#FF143044</color>
+    <color name="launcher_bg_end">#FF0B1220</color>
+</resources>

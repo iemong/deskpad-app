@@ -2,9 +2,11 @@ package com.example.deskpad
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
+import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +20,8 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -38,10 +42,11 @@ import kotlin.math.roundToInt
  */
 class MainActivity : Activity() {
 
+    private lateinit var palette: Palette
     private lateinit var touchpad: TouchpadView
     private lateinit var statusText: TextView
     private lateinit var statusDot: View
-    private lateinit var lockButton: Button
+    private lateinit var lockButton: ImageButton
     private lateinit var lockOverlay: FrameLayout
     private lateinit var keyboardPanel: LinearLayout
     private lateinit var kbStatus: TextView
@@ -68,7 +73,8 @@ class MainActivity : Activity() {
     private var wiredService: DeskPadA11yService? = null
     private var shiftOn = false
     private var page = LETTERS // LETTERS, SYMBOLS, or MORE_SYMBOLS
-    private var shiftKey: Button? = null
+    private var shiftKey: ImageButton? = null
+
     private var launchingAccessibilitySettings = false
     private var inputConfig = InputConfig()
     private var bindingSettings = false
@@ -78,6 +84,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        palette = Palette(this)
+        window.statusBarColor = palette.bg
+        window.navigationBarColor = palette.bg
         inputSettingsStore = InputSettingsStore(this)
         accessibilitySettingsStore = AccessibilitySettingsStore(this)
         inputConfig = inputSettingsStore.load()
@@ -135,17 +144,18 @@ class MainActivity : Activity() {
             reenableBanner.visibility = if (prompt) View.VISIBLE else View.GONE
         }
         if (!enabled) {
-            statusDot.setBackgroundColor(WARN)
+            setStatusDot(palette.warn)
             statusText.text = "Accessibility is off · tap Enable to turn DeskPad on"
             touchpad.onPadFrame = null
         } else if (service == null) {
-            statusDot.setBackgroundColor(WARN)
+            setStatusDot(palette.warn)
             statusText.text = "Starting DeskPad Accessibility…"
         }
         if (::manualDisableButton.isInitialized) {
             manualDisableButton.visibility = if (enabled) View.VISIBLE else View.GONE
         }
         refreshAutoDisableSwitch()
+        updatePadInsets()
     }
 
     private fun refreshAutoDisableSwitch() {
@@ -170,15 +180,17 @@ class MainActivity : Activity() {
             return
         }
         val ready = s.external != null
-        statusDot.setBackgroundColor(if (ready) GOOD else WARN)
+        setStatusDot(if (ready) palette.good else palette.warn)
         statusText.text = when {
             s.external == null -> "Enabled · connect a display (Desktop mode)"
             else -> "Ready · display ${s.external.id} · ${s.external.width}×${s.external.height}"
         }
-        lockButton.text = if (s.locked) "🔒" else "🔓"
-        lockButton.setTextColor(if (s.locked) WARN else MUTED)
+        lockButton.setImageResource(if (s.locked) R.drawable.ic_lock else R.drawable.ic_lock_open)
+        lockButton.setColorFilter(if (s.locked) palette.warn else palette.muted)
+        lockButton.contentDescription = if (s.locked) "Touchpad locked" else "Lock touchpad"
         lockOverlay.visibility = if (s.locked) View.VISIBLE else View.GONE
         if (::reenableBanner.isInitialized) reenableBanner.visibility = View.GONE
+        updatePadInsets()
     }
 
     private fun openAccessibilitySettings() {
@@ -200,6 +212,7 @@ class MainActivity : Activity() {
             refreshAccessibilityUi()
         }
         settingsOverlay.visibility = if (show) View.VISIBLE else View.GONE
+        updatePadInsets()
     }
 
     private fun toggleAutoDisable(enabled: Boolean) {
@@ -222,6 +235,7 @@ class MainActivity : Activity() {
         if (show) settingsOverlay.visibility = View.GONE
         keyboardPanel.visibility = if (show) View.VISIBLE else View.GONE
         if (show) refreshKbStatus()
+        keyboardPanel.post { updatePadInsets() }
     }
 
     private fun onKey(c: Char) {
@@ -236,9 +250,9 @@ class MainActivity : Activity() {
     private fun refreshKbStatus() {
         if (!::kbStatus.isInitialized) return
         val svc = service
-        if (svc == null) { setKb("enable DeskPad accessibility first", WARN); return }
+        if (svc == null) { setKb("enable DeskPad accessibility first", palette.warn); return }
         val diag = svc.keyboardDiagnostics()
-        setKb(diag, if (diag.startsWith("●")) GOOD else WARN)
+        setKb(diag, if (diag.startsWith("●")) palette.good else palette.warn)
         if (svc.isPasswordField) hideKeyPreview()
     }
 
@@ -249,14 +263,22 @@ class MainActivity : Activity() {
     private fun buildKeyboardPanel(): LinearLayout {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF090D12.toInt())
-            setPadding(dp(8), dp(8), dp(8), dp(12))
+            background = GradientDrawable().apply {
+                setColor(palette.keyboardBg)
+                cornerRadii = floatArrayOf(
+                    dp(18).toFloat(), dp(18).toFloat(),
+                    dp(18).toFloat(), dp(18).toFloat(),
+                    0f, 0f, 0f, 0f,
+                )
+            }
+            setPadding(dp(8), dp(10), dp(8), dp(12))
             visibility = View.GONE
+            elevation = dp(10).toFloat()
         }
         kbStatus = TextView(this).apply {
             text = "click a desktop text field first"
-            setTextColor(MUTED); textSize = 11f; typeface = Typeface.MONOSPACE
-            setPadding(dp(6), 0, 0, dp(2))
+            setTextColor(palette.muted); textSize = 12f
+            setPadding(dp(8), 0, 0, dp(4))
         }
         panel.addView(kbStatus)
         rowsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -293,7 +315,9 @@ class MainActivity : Activity() {
                 rowsContainer.addView(keyRow("qwertyuiop"))
                 rowsContainer.addView(centeredKeyRow("asdfghjkl"))
                 rowsContainer.addView(row {
-                    shiftKey = specialKey("⇧", 1.5f) { shiftOn = !shiftOn; refreshShift() }
+                    shiftKey = iconKey(R.drawable.ic_shift, 1.5f, "Shift") {
+                        shiftOn = !shiftOn; refreshShift()
+                    }
                     addView(shiftKey)
                     for (c in "zxcvbnm") addView(charKey(c))
                     addView(backspaceKey())
@@ -314,10 +338,12 @@ class MainActivity : Activity() {
         addView(charKey(if (page == MORE_SYMBOLS) '<' else ','))
         addView(specialKey("space", 5f) { onKey(' ') })
         addView(charKey(if (page == MORE_SYMBOLS) '>' else '.'))
-        addView(specialKey("⏎", 1.5f) { if (!locked()) service?.enter() })
+        addView(iconKey(R.drawable.ic_enter, 1.5f, "Enter") { if (!locked()) service?.enter() })
     }
 
-    private fun backspaceKey() = specialKey("⌫", 1.5f) { if (!locked()) service?.backspace() }
+    private fun backspaceKey() = iconKey(R.drawable.ic_backspace, 1.5f, "Backspace") {
+        if (!locked()) service?.backspace()
+    }
 
     private fun actionsRow() = row {
         addView(specialKey("Copy", 1f) { if (!locked()) service?.editAction(AccessibilityNodeInfo.ACTION_COPY) })
@@ -351,10 +377,13 @@ class MainActivity : Activity() {
 
     private fun charKey(c: Char): Button {
         val b = Button(this).apply {
-            text = c.toString(); textSize = 13f; setTextColor(TEXT); isAllCaps = false
-            setBackgroundColor(0xFF1B2531.toInt())
+            text = c.toString(); textSize = 14f; setTextColor(palette.text); isAllCaps = false
+            background = keyBackground(palette.keyFill)
+            stateListAnimator = null
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(3) }
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(0, dp(11), 0, dp(11))
+            minHeight = dp(44)
+            minimumHeight = dp(44)
             setOnClickListener { onKey(c) }
             // Gboard-style feedback: haptic + a magnified character bubble while the key is held.
             setOnTouchListener { v, e ->
@@ -377,12 +406,27 @@ class MainActivity : Activity() {
         if (shiftOn && c in 'a'..'z') c.uppercaseChar().toString() else c.toString()
 
     private fun specialKey(label: String, weight: Float, onClick: () -> Unit) = Button(this).apply {
-        text = label; textSize = 12f; setTextColor(MUTED); isAllCaps = false
-        setBackgroundColor(0xFF141B24.toInt())
+        text = label; textSize = 12f; setTextColor(palette.muted); isAllCaps = false
+        background = keyBackground(palette.keySpecial)
+        stateListAnimator = null
         layoutParams = LinearLayout.LayoutParams(0, WRAP, weight).apply { marginEnd = dp(3) }
-        setPadding(0, dp(10), 0, dp(10))
+        setPadding(0, dp(11), 0, dp(11))
+        minHeight = dp(44)
+        minimumHeight = dp(44)
         setOnClickListener { v -> hapticTap(v); onClick() }
     }
+
+    private fun iconKey(icon: Int, weight: Float, description: String, onClick: () -> Unit) =
+        ImageButton(this).apply {
+            setImageResource(icon)
+            setColorFilter(palette.muted)
+            background = keyBackground(palette.keySpecial)
+            contentDescription = description
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), weight).apply { marginEnd = dp(3) }
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { v -> hapticTap(v); onClick() }
+        }
 
     private fun hapticTap(v: View) {
         v.performHapticFeedback(
@@ -394,13 +438,13 @@ class MainActivity : Activity() {
     // ---- key-preview bubble (Gboard-style) ----
 
     private fun makeKeyPreview() = TextView(this).apply {
-        setTextColor(TEXT); textSize = 26f; isAllCaps = false; gravity = Gravity.CENTER
+        setTextColor(palette.text); textSize = 26f; isAllCaps = false; gravity = Gravity.CENTER
         setPadding(dp(16), dp(6), dp(16), dp(10))
         visibility = View.GONE
         elevation = dp(8).toFloat()
         background = GradientDrawable().apply {
-            setColor(0xFF2A3646.toInt()); cornerRadius = dp(10).toFloat()
-            setStroke(dp(1), 0xFF3D4C5E.toInt())
+            setColor(palette.keyPreview); cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), palette.stroke)
         }
         layoutParams = FrameLayout.LayoutParams(WRAP, WRAP)
     }
@@ -428,23 +472,25 @@ class MainActivity : Activity() {
         letterKeys.forEach { it.text = if (shiftOn) it.text.toString().uppercase() else it.text.toString().lowercase() }
         // Filled key when shift is engaged, outline when not — the Gboard cue.
         shiftKey?.apply {
-            text = if (shiftOn) "⬆" else "⇧"
-            setBackgroundColor(if (shiftOn) SHIFT_ON else 0xFF141B24.toInt())
+            setImageResource(if (shiftOn) R.drawable.ic_shift_on else R.drawable.ic_shift)
+            setColorFilter(if (shiftOn) palette.text else palette.muted)
+            background = keyBackground(if (shiftOn) palette.shiftOn else palette.keySpecial)
         }
     }
 
     // ---- UI scaffold ----
 
     private fun buildUi(): View {
-        root = FrameLayout(this).apply { setBackgroundColor(APP_BG) }
+        root = FrameLayout(this).apply { setBackgroundColor(palette.bg) }
 
-        touchpad = TouchpadView(this).apply { setBackgroundColor(PAD_BG) }
+        touchpad = TouchpadView(this)
         root.addView(touchpad, FrameLayout.LayoutParams(MATCH, MATCH))
 
         statusBar = buildStatusBar()
         reenableBanner = buildReenableBanner()
         topChrome = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.bg)
             addView(statusBar, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(reenableBanner, LinearLayout.LayoutParams(MATCH, WRAP))
         }
@@ -468,38 +514,65 @@ class MainActivity : Activity() {
         root.setOnApplyWindowInsetsListener { _, insets ->
             val top = insets.getInsets(WindowInsets.Type.statusBars()).top
             val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-            statusBar.setPadding(dp(14), top + dp(8), dp(14), dp(10))
-            reenableBanner.setPadding(dp(14), dp(10), dp(14), dp(12))
-            keyboardPanel.setPadding(dp(8), dp(8), dp(8), dp(12) + nav)
+            topChrome.setPadding(0, top, 0, 0)
+            statusBar.setPadding(dp(16), dp(10), dp(12), dp(10))
+            reenableBanner.setPadding(dp(16), dp(4), dp(16), dp(14))
+            keyboardPanel.setPadding(dp(8), dp(10), dp(8), dp(12) + nav)
             settingsOverlay.setPadding(0, top, 0, nav)
+            updatePadInsets()
             insets
         }
+        topChrome.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePadInsets() }
+        keyboardPanel.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePadInsets() }
         return root
+    }
+
+    private fun updatePadInsets() {
+        if (!::touchpad.isInitialized || !::topChrome.isInitialized) return
+        val bottom = if (::keyboardPanel.isInitialized && keyboardPanel.visibility == View.VISIBLE) {
+            keyboardPanel.height
+        } else {
+            0
+        }
+        touchpad.setChromeInsets(topChrome.height, bottom)
     }
 
     private fun buildReenableBanner(): LinearLayout {
         val banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xF2151C26.toInt())
-            setPadding(dp(14), dp(10), dp(14), dp(12))
             visibility = View.GONE
             isClickable = true
         }
-        banner.addView(TextView(this).apply {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(palette.bannerBg, 16, palette.stroke)
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_accessibility)
+            setColorFilter(palette.accent)
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) }
+        })
+        header.addView(TextView(this).apply {
             text = "Turn on DeskPad Accessibility"
-            setTextColor(TEXT); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(palette.text); textSize = 16f; typeface = Typeface.DEFAULT_BOLD
         })
-        banner.addView(TextView(this).apply {
+        card.addView(header)
+        card.addView(TextView(this).apply {
             text = "Needed to drive the external display. Banking apps may block launch while it stays on, so DeskPad turns it off when you leave."
-            setTextColor(MUTED); textSize = 12f
-            setPadding(0, dp(4), 0, dp(10))
+            setTextColor(palette.muted); textSize = 13f
+            setPadding(0, dp(8), 0, dp(12))
         })
-        banner.addView(Button(this).apply {
-            text = "Enable Accessibility"
-            setTextColor(TEXT); textSize = 14f; isAllCaps = false
-            setBackgroundColor(0xFF238636.toInt())
-            setOnClickListener { openAccessibilitySettings() }
+        card.addView(filledButton("Enable Accessibility", palette.accent, palette.onAccent) {
+            openAccessibilitySettings()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
         })
+        banner.addView(card, LinearLayout.LayoutParams(MATCH, WRAP))
         return banner
     }
 
@@ -507,131 +580,118 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(10))
+            setPadding(dp(16), dp(10), dp(12), dp(10))
             setOnClickListener {
                 if (!AccessibilityEnablement.isServiceEnabled(this@MainActivity)) {
                     openAccessibilitySettings()
                 }
             }
         }
-        statusDot = View(this)
-        bar.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(8) })
-        statusText = TextView(this).apply {
-            text = "Starting…"; setTextColor(TEXT); textSize = 12f; typeface = Typeface.MONOSPACE
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(7), dp(12), dp(7))
+            background = rounded(palette.surface, 20, palette.stroke)
         }
-        bar.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
-        bar.addView(iconButton("⚙") { toggleSettings() })
-        bar.addView(iconButton("⌨") { toggleKeyboard() })
-        lockButton = iconButton("🔓") { service?.setLocked(true) }
+        statusDot = View(this).apply {
+            background = circle(palette.warn)
+        }
+        chip.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+        statusText = TextView(this).apply {
+            text = "Starting…"; setTextColor(palette.text); textSize = 13f
+            maxLines = 2
+        }
+        chip.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(chip, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(8) })
+        bar.addView(iconButton(R.drawable.ic_settings, "Settings") { toggleSettings() })
+        bar.addView(iconButton(R.drawable.ic_keyboard, "Keyboard") { toggleKeyboard() })
+        lockButton = iconButton(R.drawable.ic_lock_open, "Lock touchpad") { service?.setLocked(true) }
         bar.addView(lockButton)
         return bar
     }
 
     private fun buildSettingsOverlay(): FrameLayout {
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(0xE6080C12.toInt())
+            setBackgroundColor(palette.overlayScrim)
             visibility = View.GONE
             isClickable = true
             isFocusable = true
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = GradientDrawable().apply {
-                setColor(APP_SURFACE)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), 0xFF3D4C5E.toInt())
-            }
+            setPadding(dp(18), dp(18), dp(18), dp(16))
+            background = rounded(palette.surface, 20, palette.stroke)
+            elevation = dp(12).toFloat()
         }
         card.addView(TextView(this).apply {
             text = "DeskPad settings"
-            setTextColor(TEXT)
-            textSize = 16f
+            setTextColor(palette.text)
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
         })
         card.addView(TextView(this).apply {
-            text = "changes apply immediately and are saved"
-            setTextColor(MUTED)
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(4), 0, dp(14))
+            text = "Changes apply immediately and are saved."
+            setTextColor(palette.muted)
+            textSize = 13f
+            setPadding(0, dp(4), 0, dp(16))
         })
 
-        invertScrollSwitch = Switch(this).apply {
-            text = "Invert scroll direction"
-            setTextColor(TEXT)
-            textSize = 14f
-            setOnCheckedChangeListener { _, checked ->
-                if (!bindingSettings) commitSettings(inputConfig.copy(invertScroll = checked))
-            }
+        card.addView(sectionLabel("Trackpad"))
+        val trackpadGroup = groupCard()
+        invertScrollSwitch = settingSwitch("Invert scroll direction") { checked ->
+            if (!bindingSettings) commitSettings(inputConfig.copy(invertScroll = checked))
         }
-        card.addView(invertScrollSwitch)
-        card.addView(TextView(this).apply {
-            text = "on: two-finger swipe matches content (natural)"
-            setTextColor(MUTED)
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(2), 0, dp(12))
-        })
+        trackpadGroup.addView(invertScrollSwitch)
+        trackpadGroup.addView(hintText("On: two-finger swipe matches content (natural)."))
 
-        pointerSpeedValue = valueLabel()
-        card.addView(speedHeader("Pointer speed", pointerSpeedValue))
+        pointerSpeedValue = valueChip()
+        trackpadGroup.addView(speedHeader("Pointer speed", pointerSpeedValue).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8)
+        })
         pointerSpeedBar = speedBar(InputConfig.MIN_POINTER_SPEED, InputConfig.MAX_POINTER_SPEED) { speed ->
             commitSettings(inputConfig.copy(pointerSpeed = speed))
         }
-        card.addView(pointerSpeedBar)
+        trackpadGroup.addView(pointerSpeedBar)
 
-        scrollSpeedValue = valueLabel()
-        card.addView(speedHeader("Scroll speed", scrollSpeedValue).apply {
-            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+        scrollSpeedValue = valueChip()
+        trackpadGroup.addView(speedHeader("Scroll speed", scrollSpeedValue).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10)
         })
         scrollSpeedBar = speedBar(InputConfig.MIN_SCROLL_SPEED, InputConfig.MAX_SCROLL_SPEED) { speed ->
             commitSettings(inputConfig.copy(scrollSpeed = speed))
         }
-        card.addView(scrollSpeedBar)
+        trackpadGroup.addView(scrollSpeedBar)
+        card.addView(trackpadGroup)
 
-        autoDisableSwitch = Switch(this).apply {
-            text = "Auto-disable when leaving"
-            setTextColor(TEXT)
-            textSize = 14f
-            setPadding(0, dp(16), 0, 0)
-            setOnCheckedChangeListener { _, checked ->
-                if (!bindingSettings) toggleAutoDisable(checked)
-            }
-        }
-        card.addView(autoDisableSwitch)
-        card.addView(TextView(this).apply {
-            text = "on: Accessibility turns off when you leave DeskPad, close it, or unplug the display"
-            setTextColor(MUTED)
-            textSize = 11f
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(2), 0, dp(12))
+        card.addView(sectionLabel("Accessibility").apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
         })
-        manualDisableButton = Button(this).apply {
-            text = "Turn off Accessibility"
-            setTextColor(TEXT)
-            textSize = 13f
-            isAllCaps = false
-            setBackgroundColor(0xFF3D2A1B.toInt())
-            setOnClickListener { turnOffAccessibility() }
+        val a11yGroup = groupCard()
+        autoDisableSwitch = settingSwitch("Auto-disable when leaving") { checked ->
+            if (!bindingSettings) toggleAutoDisable(checked)
         }
-        card.addView(manualDisableButton, LinearLayout.LayoutParams(MATCH, WRAP))
+        a11yGroup.addView(autoDisableSwitch)
+        a11yGroup.addView(hintText("On: Accessibility turns off when you leave DeskPad, close it, or unplug the display."))
+        manualDisableButton = filledButton(
+            "Turn off Accessibility",
+            palette.dangerSurface,
+            palette.dangerText,
+        ) { turnOffAccessibility() }
+        a11yGroup.addView(manualDisableButton, LinearLayout.LayoutParams(MATCH, WRAP).apply {
+            topMargin = dp(8)
+        })
+        card.addView(a11yGroup)
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(0, dp(16), 0, 0)
         }
-        actions.addView(Button(this).apply {
-            text = "Reset"
-            setTextColor(MUTED)
-            setBackgroundColor(0xFF141B24.toInt())
-            setOnClickListener { commitSettings(InputConfig()) }
-        })
-        actions.addView(Button(this).apply {
-            text = "Done"
-            setTextColor(TEXT)
-            setBackgroundColor(0xFF1B2531.toInt())
-            setOnClickListener { settingsOverlay.visibility = View.GONE }
+        actions.addView(outlineButton("Reset") { commitSettings(InputConfig()) })
+        actions.addView(filledButton("Done", palette.accent, palette.onAccent) {
+            settingsOverlay.visibility = View.GONE
+        }.apply {
+            (layoutParams as? LinearLayout.LayoutParams)?.marginStart = dp(8)
         })
         card.addView(actions)
 
@@ -640,8 +700,10 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { settingsOverlay.visibility = View.GONE }
             addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
-                leftMargin = dp(20)
-                rightMargin = dp(20)
+                leftMargin = dp(16)
+                rightMargin = dp(16)
+                topMargin = dp(12)
+                bottomMargin = dp(12)
             })
         }
         overlay.addView(scroller, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -651,26 +713,70 @@ class MainActivity : Activity() {
         return overlay
     }
 
+    private fun sectionLabel(title: String) = TextView(this).apply {
+        text = title.uppercase()
+        setTextColor(palette.muted)
+        textSize = 11f
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.08f
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) }
+    }
+
+    private fun groupCard() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = rounded(palette.surfaceAlt, 14, palette.stroke)
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
+    }
+
+    private fun hintText(copy: String) = TextView(this).apply {
+        text = copy
+        setTextColor(palette.muted)
+        textSize = 12f
+        setPadding(0, dp(2), 0, dp(8))
+    }
+
+    private fun settingSwitch(label: String, onChecked: (Boolean) -> Unit) = Switch(this).apply {
+        text = label
+        setTextColor(palette.text)
+        textSize = 15f
+        thumbTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.accent, palette.switchThumbOff),
+        )
+        trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.accentDim, palette.switchTrackOff),
+        )
+        setOnCheckedChangeListener { _, checked -> onChecked(checked) }
+    }
+
     private fun speedHeader(title: String, value: TextView) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
         addView(TextView(this@MainActivity).apply {
             text = title
-            setTextColor(TEXT)
-            textSize = 14f
+            setTextColor(palette.text)
+            textSize = 15f
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         addView(value)
     }
 
-    private fun valueLabel() = TextView(this).apply {
-        setTextColor(MUTED)
+    private fun valueChip() = TextView(this).apply {
+        setTextColor(palette.accent)
         textSize = 13f
-        typeface = Typeface.MONOSPACE
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(dp(8), dp(3), dp(8), dp(3))
+        background = rounded(palette.surface, 10, palette.stroke)
     }
 
     private fun speedBar(min: Float, max: Float, onSpeed: (Float) -> Unit) = SeekBar(this).apply {
         this.max = speedSteps(min, max)
+        progressTintList = ColorStateList.valueOf(palette.accent)
+        thumbTintList = ColorStateList.valueOf(palette.accent)
+        progressBackgroundTintList = ColorStateList.valueOf(palette.stroke)
+        setPadding(dp(4), dp(8), dp(4), dp(4))
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser || bindingSettings) return
@@ -711,20 +817,33 @@ class MainActivity : Activity() {
 
     private fun buildLockOverlay(): FrameLayout {
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(0xD1080C12.toInt()); visibility = View.GONE; isClickable = true
+            setBackgroundColor(palette.lockScrim); visibility = View.GONE; isClickable = true
         }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        col.addView(TextView(this).apply {
-            text = "🔒 Touchpad locked"; setTextColor(TEXT); textSize = 16f; gravity = Gravity.CENTER
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        col.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_lock)
+            setColorFilter(palette.warn)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
         })
         col.addView(TextView(this).apply {
-            text = "no input reaches the desktop"
-            setTextColor(MUTED); textSize = 12f; typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER
+            text = "Touchpad locked"; setTextColor(palette.text); textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+        })
+        col.addView(TextView(this).apply {
+            text = "No input reaches the desktop."
+            setTextColor(palette.muted); textSize = 13f; gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, dp(18))
         })
-        col.addView(Button(this).apply {
-            text = "Hold to unlock"; setTextColor(TEXT); setBackgroundColor(APP_SURFACE)
+        col.addView(filledButton("Hold to unlock", palette.surfaceAlt, palette.text) { }.apply {
             setOnTouchListener { _, e -> onUnlockTouch(e); true }
+            minWidth = dp(180)
         })
         overlay.addView(col, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         return overlay
@@ -741,11 +860,65 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun iconButton(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label; setTextColor(MUTED); textSize = 16f
-        setBackgroundColor(Color.TRANSPARENT); minWidth = dp(44)
+    private fun iconButton(icon: Int, description: String, onClick: () -> Unit) = ImageButton(this).apply {
+        setImageResource(icon)
+        setColorFilter(palette.muted)
+        contentDescription = description
+        background = ripple(circle(palette.iconButtonBg))
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(6) }
+        setPadding(dp(9), dp(9), dp(9), dp(9))
         setOnClickListener { onClick() }
     }
+
+    private fun filledButton(label: String, fill: Int, textColor: Int, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        setTextColor(textColor)
+        textSize = 14f
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        background = ripple(rounded(fill, 12))
+        stateListAnimator = null
+        minHeight = dp(44)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        layoutParams = LinearLayout.LayoutParams(WRAP, WRAP)
+        setOnClickListener { onClick() }
+    }
+
+    private fun outlineButton(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        setTextColor(palette.muted)
+        textSize = 14f
+        isAllCaps = false
+        background = ripple(rounded(palette.surfaceAlt, 12, palette.stroke))
+        stateListAnimator = null
+        minHeight = dp(44)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setOnClickListener { onClick() }
+    }
+
+    private fun setStatusDot(color: Int) {
+        statusDot.background = circle(color)
+    }
+
+    private fun keyBackground(fill: Int) = ripple(rounded(fill, 8))
+
+    private fun rounded(fill: Int, radiusDp: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radiusDp).toFloat()
+        if (stroke != null) setStroke(dp(1), stroke)
+    }
+
+    private fun circle(fill: Int) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(fill)
+    }
+
+    private fun ripple(content: Drawable) = RippleDrawable(
+        ColorStateList.valueOf(0x33FFFFFF),
+        content,
+        rounded(0xFFFFFFFF.toInt(), 12),
+    )
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -758,14 +931,5 @@ class MainActivity : Activity() {
         const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
         const val SPEED_STEP = 0.1f
-
-        val APP_BG = 0xFF0D1117.toInt()
-        val PAD_BG = 0xFF0B0F15.toInt()
-        val APP_SURFACE = 0xFF151C26.toInt()
-        val TEXT = 0xFFD7DEE7.toInt()
-        val MUTED = 0xFF7D8894.toInt()
-        val WARN = 0xFFD29922.toInt()
-        val GOOD = 0xFF3FB950.toInt()
-        val SHIFT_ON = 0xFF2D3B4E.toInt()
     }
 }
