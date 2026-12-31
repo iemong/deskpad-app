@@ -19,10 +19,15 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.example.deskpad.core.AccessibilityAutoDisablePolicy
 import com.example.deskpad.core.AccessibilityDisableTrigger
+import com.example.deskpad.core.InputConfig
+import kotlin.math.roundToInt
 
 /**
  * Option A — full-bleed trackpad. Touches drive [DeskPadA11yService] (cursor + gestures on the
@@ -47,9 +52,15 @@ class MainActivity : Activity() {
     private lateinit var keyPreview: TextView
     private lateinit var reenableBanner: LinearLayout
     private lateinit var settingsOverlay: FrameLayout
-    private lateinit var autoDisableButton: Button
+    private lateinit var invertScrollSwitch: Switch
+    private lateinit var pointerSpeedBar: SeekBar
+    private lateinit var pointerSpeedValue: TextView
+    private lateinit var scrollSpeedBar: SeekBar
+    private lateinit var scrollSpeedValue: TextView
+    private lateinit var autoDisableSwitch: Switch
     private lateinit var manualDisableButton: Button
-    private lateinit var settingsStore: AccessibilitySettingsStore
+    private lateinit var inputSettingsStore: InputSettingsStore
+    private lateinit var accessibilitySettingsStore: AccessibilitySettingsStore
 
     private val handler = Handler(Looper.getMainLooper())
     private val pollRunnable = Runnable { pollForService() }
@@ -59,14 +70,19 @@ class MainActivity : Activity() {
     private var page = LETTERS // LETTERS, SYMBOLS, or MORE_SYMBOLS
     private var shiftKey: Button? = null
     private var launchingAccessibilitySettings = false
+    private var inputConfig = InputConfig()
+    private var bindingSettings = false
 
     private val service get() = DeskPadA11yService.instance
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settingsStore = AccessibilitySettingsStore(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        inputSettingsStore = InputSettingsStore(this)
+        accessibilitySettingsStore = AccessibilitySettingsStore(this)
+        inputConfig = inputSettingsStore.load()
         setContentView(buildUi())
+        bindSettingsUi(inputConfig)
         refreshAccessibilityUi()
     }
 
@@ -105,6 +121,7 @@ class MainActivity : Activity() {
             if (svc != null) {
                 touchpad.onPadFrame = { service?.submitPadFrame(it) }
                 svc.onState = { renderState(it) }
+                svc.applyInputConfig(inputConfig)
             }
         }
         refreshAccessibilityUi()
@@ -128,17 +145,14 @@ class MainActivity : Activity() {
         if (::manualDisableButton.isInitialized) {
             manualDisableButton.visibility = if (enabled) View.VISIBLE else View.GONE
         }
-        refreshAutoDisableButton()
+        refreshAutoDisableSwitch()
     }
 
-    private fun refreshAutoDisableButton() {
-        if (!::autoDisableButton.isInitialized) return
-        val on = settingsStore.autoDisableEnabled
-        autoDisableButton.text = if (on) {
-            "Auto-disable when leaving: ON"
-        } else {
-            "Auto-disable when leaving: OFF"
-        }
+    private fun refreshAutoDisableSwitch() {
+        if (!::autoDisableSwitch.isInitialized) return
+        bindingSettings = true
+        autoDisableSwitch.isChecked = accessibilitySettingsStore.autoDisableEnabled
+        bindingSettings = false
     }
 
     private fun maybeAutoDisable(trigger: AccessibilityDisableTrigger) {
@@ -178,15 +192,18 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun toggleSettingsOverlay() {
+    private fun toggleSettings() {
         val show = settingsOverlay.visibility != View.VISIBLE
+        if (show) {
+            keyboardPanel.visibility = View.GONE
+            bindSettingsUi(inputConfig)
+            refreshAccessibilityUi()
+        }
         settingsOverlay.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) refreshAccessibilityUi()
     }
 
-    private fun toggleAutoDisable() {
-        settingsStore.autoDisableEnabled = !settingsStore.autoDisableEnabled
-        refreshAutoDisableButton()
+    private fun toggleAutoDisable(enabled: Boolean) {
+        accessibilitySettingsStore.autoDisableEnabled = enabled
     }
 
     private fun turnOffAccessibility() {
@@ -202,6 +219,7 @@ class MainActivity : Activity() {
 
     private fun toggleKeyboard() {
         val show = keyboardPanel.visibility != View.VISIBLE
+        if (show) settingsOverlay.visibility = View.GONE
         keyboardPanel.visibility = if (show) View.VISIBLE else View.GONE
         if (show) refreshKbStatus()
     }
@@ -453,6 +471,7 @@ class MainActivity : Activity() {
             statusBar.setPadding(dp(14), top + dp(8), dp(14), dp(10))
             reenableBanner.setPadding(dp(14), dp(10), dp(14), dp(12))
             keyboardPanel.setPadding(dp(8), dp(8), dp(8), dp(12) + nav)
+            settingsOverlay.setPadding(0, top, 0, nav)
             insets
         }
         return root
@@ -484,54 +503,6 @@ class MainActivity : Activity() {
         return banner
     }
 
-    private fun buildSettingsOverlay(): FrameLayout {
-        val overlay = FrameLayout(this).apply {
-            setBackgroundColor(0xD1080C12.toInt())
-            visibility = View.GONE
-            isClickable = true
-            setOnClickListener { visibility = View.GONE }
-        }
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(APP_SURFACE)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            isClickable = true
-        }
-        col.addView(TextView(this).apply {
-            text = "DeskPad settings"
-            setTextColor(TEXT); textSize = 16f; typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, dp(12))
-        })
-        autoDisableButton = Button(this).apply {
-            setTextColor(TEXT); textSize = 13f; isAllCaps = false
-            setBackgroundColor(0xFF1B2531.toInt())
-            setOnClickListener { toggleAutoDisable() }
-        }
-        col.addView(autoDisableButton, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(TextView(this).apply {
-            text = "When on, Accessibility turns off if you leave DeskPad, close it, or unplug the display. Turn this off to keep the service running in the background."
-            setTextColor(MUTED); textSize = 12f
-            setPadding(0, dp(8), 0, dp(12))
-        })
-        manualDisableButton = Button(this).apply {
-            text = "Turn off Accessibility"
-            setTextColor(TEXT); textSize = 13f; isAllCaps = false
-            setBackgroundColor(0xFF3D2A1B.toInt())
-            setOnClickListener { turnOffAccessibility() }
-        }
-        col.addView(manualDisableButton, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
-        col.addView(Button(this).apply {
-            text = "Close"
-            setTextColor(MUTED); textSize = 13f; isAllCaps = false
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { settingsOverlay.visibility = View.GONE }
-        })
-        overlay.addView(col, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
-            leftMargin = dp(24); rightMargin = dp(24)
-        })
-        return overlay
-    }
-
     private fun buildStatusBar(): LinearLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -549,12 +520,194 @@ class MainActivity : Activity() {
             text = "Starting…"; setTextColor(TEXT); textSize = 12f; typeface = Typeface.MONOSPACE
         }
         bar.addView(statusText, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(iconButton("⚙") { toggleSettings() })
         bar.addView(iconButton("⌨") { toggleKeyboard() })
-        bar.addView(iconButton("⚙") { toggleSettingsOverlay() })
         lockButton = iconButton("🔓") { service?.setLocked(true) }
         bar.addView(lockButton)
         return bar
     }
+
+    private fun buildSettingsOverlay(): FrameLayout {
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(0xE6080C12.toInt())
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = GradientDrawable().apply {
+                setColor(APP_SURFACE)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF3D4C5E.toInt())
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = "DeskPad settings"
+            setTextColor(TEXT)
+            textSize = 16f
+        })
+        card.addView(TextView(this).apply {
+            text = "changes apply immediately and are saved"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(4), 0, dp(14))
+        })
+
+        invertScrollSwitch = Switch(this).apply {
+            text = "Invert scroll direction"
+            setTextColor(TEXT)
+            textSize = 14f
+            setOnCheckedChangeListener { _, checked ->
+                if (!bindingSettings) commitSettings(inputConfig.copy(invertScroll = checked))
+            }
+        }
+        card.addView(invertScrollSwitch)
+        card.addView(TextView(this).apply {
+            text = "on: two-finger swipe matches content (natural)"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(2), 0, dp(12))
+        })
+
+        pointerSpeedValue = valueLabel()
+        card.addView(speedHeader("Pointer speed", pointerSpeedValue))
+        pointerSpeedBar = speedBar(InputConfig.MIN_POINTER_SPEED, InputConfig.MAX_POINTER_SPEED) { speed ->
+            commitSettings(inputConfig.copy(pointerSpeed = speed))
+        }
+        card.addView(pointerSpeedBar)
+
+        scrollSpeedValue = valueLabel()
+        card.addView(speedHeader("Scroll speed", scrollSpeedValue).apply {
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+        })
+        scrollSpeedBar = speedBar(InputConfig.MIN_SCROLL_SPEED, InputConfig.MAX_SCROLL_SPEED) { speed ->
+            commitSettings(inputConfig.copy(scrollSpeed = speed))
+        }
+        card.addView(scrollSpeedBar)
+
+        autoDisableSwitch = Switch(this).apply {
+            text = "Auto-disable when leaving"
+            setTextColor(TEXT)
+            textSize = 14f
+            setPadding(0, dp(16), 0, 0)
+            setOnCheckedChangeListener { _, checked ->
+                if (!bindingSettings) toggleAutoDisable(checked)
+            }
+        }
+        card.addView(autoDisableSwitch)
+        card.addView(TextView(this).apply {
+            text = "on: Accessibility turns off when you leave DeskPad, close it, or unplug the display"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(2), 0, dp(12))
+        })
+        manualDisableButton = Button(this).apply {
+            text = "Turn off Accessibility"
+            setTextColor(TEXT)
+            textSize = 13f
+            isAllCaps = false
+            setBackgroundColor(0xFF3D2A1B.toInt())
+            setOnClickListener { turnOffAccessibility() }
+        }
+        card.addView(manualDisableButton, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, dp(16), 0, 0)
+        }
+        actions.addView(Button(this).apply {
+            text = "Reset"
+            setTextColor(MUTED)
+            setBackgroundColor(0xFF141B24.toInt())
+            setOnClickListener { commitSettings(InputConfig()) }
+        })
+        actions.addView(Button(this).apply {
+            text = "Done"
+            setTextColor(TEXT)
+            setBackgroundColor(0xFF1B2531.toInt())
+            setOnClickListener { settingsOverlay.visibility = View.GONE }
+        })
+        card.addView(actions)
+
+        val scroller = ScrollView(this).apply {
+            isFillViewport = true
+            isClickable = true
+            setOnClickListener { settingsOverlay.visibility = View.GONE }
+            addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
+                leftMargin = dp(20)
+                rightMargin = dp(20)
+            })
+        }
+        overlay.addView(scroller, FrameLayout.LayoutParams(MATCH, MATCH))
+        overlay.setOnClickListener { settingsOverlay.visibility = View.GONE }
+        card.setOnClickListener { /* keep taps on the card from dismissing */ }
+        card.isClickable = true
+        return overlay
+    }
+
+    private fun speedHeader(title: String, value: TextView) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
+        addView(TextView(this@MainActivity).apply {
+            text = title
+            setTextColor(TEXT)
+            textSize = 14f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(value)
+    }
+
+    private fun valueLabel() = TextView(this).apply {
+        setTextColor(MUTED)
+        textSize = 13f
+        typeface = Typeface.MONOSPACE
+    }
+
+    private fun speedBar(min: Float, max: Float, onSpeed: (Float) -> Unit) = SeekBar(this).apply {
+        this.max = speedSteps(min, max)
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser || bindingSettings) return
+                onSpeed(progressToSpeed(progress, min))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun bindSettingsUi(config: InputConfig) {
+        if (!::invertScrollSwitch.isInitialized) return
+        bindingSettings = true
+        invertScrollSwitch.isChecked = config.invertScroll
+        pointerSpeedBar.progress = speedToProgress(config.pointerSpeed, InputConfig.MIN_POINTER_SPEED)
+        pointerSpeedValue.text = formatSpeed(config.pointerSpeed)
+        scrollSpeedBar.progress = speedToProgress(config.scrollSpeed, InputConfig.MIN_SCROLL_SPEED)
+        scrollSpeedValue.text = formatSpeed(config.scrollSpeed)
+        bindingSettings = false
+        refreshAutoDisableSwitch()
+    }
+
+    private fun commitSettings(next: InputConfig) {
+        inputConfig = next.sanitized()
+        inputSettingsStore.save(inputConfig)
+        service?.applyInputConfig(inputConfig)
+        bindSettingsUi(inputConfig)
+    }
+
+    private fun formatSpeed(speed: Float) = String.format("%.1f×", speed)
+
+    private fun speedSteps(min: Float, max: Float) = ((max - min) / SPEED_STEP).roundToInt()
+
+    private fun speedToProgress(speed: Float, min: Float) =
+        ((speed - min) / SPEED_STEP).roundToInt().coerceAtLeast(0)
+
+    private fun progressToSpeed(progress: Int, min: Float) = min + progress * SPEED_STEP
 
     private fun buildLockOverlay(): FrameLayout {
         val overlay = FrameLayout(this).apply {
@@ -604,6 +757,7 @@ class MainActivity : Activity() {
         const val MORE_SYMBOLS = 2
         const val MATCH = FrameLayout.LayoutParams.MATCH_PARENT
         const val WRAP = FrameLayout.LayoutParams.WRAP_CONTENT
+        const val SPEED_STEP = 0.1f
 
         val APP_BG = 0xFF0D1117.toInt()
         val PAD_BG = 0xFF0B0F15.toInt()

@@ -8,9 +8,12 @@ class InputPipeline(
     private val sink: InputSink,
     private val cursor: CursorController,
     private val lock: LockController,
+    private val settings: InputSettings = InputSettings(),
 ) {
     fun dispatch(displayId: Int, action: GestureAction) {
         if (lock.isLocked) return
+        val cfg = settings.config
+        cursor.setSensitivity(cfg.pointerSpeed)
         when (action) {
             is GestureAction.Move -> {
                 val p = cursor.move(displayId, action.dx, action.dy)
@@ -20,7 +23,8 @@ class InputPipeline(
             GestureAction.RightClick -> click(displayId, primary = false)
             is GestureAction.Scroll -> {
                 val p = cursor.positionFor(displayId)
-                sink.scroll(displayId, p.x, p.y, action.dx, action.dy)
+                val (dx, dy) = cfg.applyScroll(action.dx, action.dy)
+                sink.scroll(displayId, p.x, p.y, dx, dy)
             }
             GestureAction.DragStart -> {
                 val p = cursor.positionFor(displayId)
