@@ -194,18 +194,32 @@ class DeskPadA11yService : AccessibilityService() {
     }
 
     /** A user-facing summary of what the accessibility service can see, for on-device debugging. */
-    fun keyboardDiagnostics(): String {
+    fun keyboardDiagnostics(): KeyboardDiagnostics {
         val all = windowsOnAllDisplays
         val ids = (0 until all.size()).map { all.keyAt(it) }
         val external = ids.filter { it != Display.DEFAULT_DISPLAY }
         val target = verifiedTarget()
         return when {
-            external.isEmpty() -> "a11y sees displays $ids — external display not visible"
-            session.isPasswordTarget -> "password field — DeskPad will not type or preview characters"
-            target != null && session.mayEditText -> "● field ready on display $external — type"
-            else -> "sees display $external — click a text field there"
+            external.isEmpty() -> KeyboardDiagnostics(
+                getString(R.string.kb_no_external_display, ids.toString()),
+                ready = false,
+            )
+            session.isPasswordTarget -> KeyboardDiagnostics(
+                getString(R.string.kb_password_field),
+                ready = false,
+            )
+            target != null && session.mayEditText -> KeyboardDiagnostics(
+                getString(R.string.kb_field_ready, external.toString()),
+                ready = true,
+            )
+            else -> KeyboardDiagnostics(
+                getString(R.string.kb_click_field_on_display, external.toString()),
+                ready = false,
+            )
         }
     }
+
+    data class KeyboardDiagnostics(val message: String, val ready: Boolean)
 
     /** Delete the selection, or the char before the caret. */
     fun backspace(): Boolean {

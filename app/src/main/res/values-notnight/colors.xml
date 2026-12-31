@@ -27,6 +27,6 @@
     <color name="icon_button_bg">#FFE8EDF2</color>
     <color name="switch_thumb_off">#FF8B97A6</color>
     <color name="switch_track_off">#FFC9D3DE</color>
-    <color name="launcher_bg_start">#FF143044</color>
+    <color name="launcher_bg_start">#FF1A3A52</color>
     <color name="launcher_bg_end">#FF0B1220</color>
 </resources>

@@ -37,6 +37,17 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        allWarningsAsErrors = true
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = true
+        checkReleaseBuilds = true
+        htmlReport = true
+        xmlReport = true
+        textReport = true
+        lintConfig = file("lint.xml")
     }
 
     signingConfigs {
@@ -61,4 +72,41 @@ android {
 dependencies {
     // No Shizuku / no root: privilege comes from a user-enabled AccessibilityService.
     testImplementation("junit:junit:4.13.2")
+}
+
+tasks.register("verifyProjectInvariants") {
+    group = "verification"
+    description = "Fail if DeskPad privacy, architecture, or wrapper-pin invariants are broken."
+    val manifest = file("src/main/AndroidManifest.xml")
+    val coreDir = file("src/main/java/com/example/deskpad/core")
+    val wrapperProps = rootProject.file("gradle/wrapper/gradle-wrapper.properties")
+    inputs.file(manifest)
+    inputs.dir(coreDir)
+    inputs.file(wrapperProps)
+    doLast {
+        val manifestText = manifest.readText()
+        listOf(
+            "android.permission.INTERNET",
+            "android.permission.SYSTEM_ALERT_WINDOW",
+            "android.permission.FOREGROUND_SERVICE",
+        ).forEach { permission ->
+            if (manifestText.contains(permission)) {
+                error("Manifest must not declare $permission")
+            }
+        }
+        coreDir.walkTopDown().filter { it.extension == "kt" }.forEach { source ->
+            source.readLines().forEachIndexed { index, line ->
+                if (Regex("""^\s*import\s+android(\.|x\.)""").containsMatchIn(line)) {
+                    error("${source.relativeTo(project.projectDir)}:${index + 1} core must stay framework-free: $line")
+                }
+            }
+        }
+        val props = wrapperProps.readText()
+        if (!Regex("""(?m)^distributionSha256Sum=[0-9a-f]{64}$""").containsMatchIn(props)) {
+            error("gradle-wrapper.properties must pin distributionSha256Sum")
+        }
+        if (!props.contains("validateDistributionUrl=true")) {
+            error("gradle-wrapper.properties must keep validateDistributionUrl=true")
+        }
+    }
 }
