@@ -1,11 +1,11 @@
-# DeskPad — Architecture
+# teppan — Architecture
 
-This document explains how DeskPad is built, for contributors and the curious. For install/usage,
+This document explains how teppan is built, for contributors and the curious. For install/usage,
 see [README.md](README.md).
 
 ## The core idea
 
-DeskPad runs as a normal foreground app on the phone while driving a **different display** — the
+teppan runs as a normal foreground app on the phone while driving a **different display** — the
 external monitor's Desktop-mode session. It needs a way to move a cursor, tap, drag, scroll, and
 edit text on that other display without adb, root, or Shizuku.
 
@@ -25,7 +25,7 @@ the earlier Shizuku prototype.
 The code splits along a hard boundary so the interesting logic is testable without a device.
 
 ```
-com.example.deskpad
+com.iemong.teppan
 ├── core/                     ← pure Kotlin. NO android.* imports. JUnit tests.
 │   ├── Gestures.kt           PadFrame, PadPhase, GestureAction, GestureConfig, GestureRecognizer
 │   ├── GestureRecognizer     touch-frame stream → semantic GestureActions
@@ -38,12 +38,12 @@ com.example.deskpad
 │   ├── TextTargetSession.kt  verified text buffer; cleared on mismatch / display change
 │   ├── InFlightGuard.kt      pending Enter / drag / scroll abort helpers
 │   ├── DisplayTargetResolver resolves which display is the external one
-│   ├── AccessibilityAutoDisablePolicy  when DeskPad may call disableSelf()
+│   ├── AccessibilityAutoDisablePolicy  when teppan may call disableSelf()
 │   ├── KeyMapper.kt          character/modifier mapping helpers
 │   └── Geometry.kt           Point, Bounds
 │
 └── (Android layer)           ← the only place android.* lives
-    ├── DeskPadA11yService.kt  the hub: owns the pipeline, tracks the display, does the keyboard
+    ├── TeppanA11yService.kt  the hub: owns the pipeline, tracks the display, does the keyboard
     ├── AccessibilityInputSink actually dispatches gestures (tap/drag/scroll) to the display
     ├── AccessibilityEnablement / AccessibilitySettingsStore  enabled-state, disableSelf, prefs
     ├── CursorOverlay.kt       the overlay window on the external display
@@ -51,7 +51,7 @@ com.example.deskpad
     ├── TouchpadView.kt        captures phone touches → PadFrames
     ├── MainActivity.kt        UI: full-bleed trackpad, on-screen keyboard, lock, settings
     ├── InputSettingsStore.kt  SharedPreferences adapter for InputConfig
-    └── DeskPadIme.kt          a bundled IME (not on the main path; see "Keyboard")
+    └── TeppanIme.kt          a bundled IME (not on the main path; see "Keyboard")
 ```
 
 Everything in `core/` is framework-free, so `./gradlew testDebugUnitTest` exercises the gesture
@@ -81,7 +81,7 @@ TouchpadView          GestureRecognizer        InputPipeline           Accessibi
    `CursorOverlay` and dispatches touch gestures to the external `displayId`.
 
 The keyboard is a parallel path: `MainActivity`'s on-screen keys call methods on
-`DeskPadA11yService`, which edits the clicked desktop field directly (see below).
+`TeppanA11yService`, which edits the clicked desktop field directly (see below).
 
 ## Threading
 
@@ -93,12 +93,12 @@ drag state machines below stay lock-free.
 
 ## The load-bearing techniques
 
-These are the non-obvious parts that make DeskPad work on a second display. Each was validated
+These are the non-obvious parts that make teppan work on a second display. Each was validated
 against a logging test surface on a real secondary display.
 
 ### Keyboard: coordinate-based editing, no focus
 
-While DeskPad is foreground on the phone, **nothing on the desktop is input-focused** —
+While teppan is foreground on the phone, **nothing on the desktop is input-focused** —
 `findFocus(FOCUS_INPUT)` returns null. So typing can't rely on focus. Instead:
 
 - The field is located by the **coordinates of your last click**: `getWindowsOnAllDisplays()`
@@ -107,7 +107,7 @@ While DeskPad is foreground on the phone, **nothing on the desktop is input-focu
 - That click also records a **field identity** (display, window, package, view/unique id, bounds).
   Later keystrokes re-find the node and inject only if the identity still matches; otherwise the
   click target and text buffer are cleared so text cannot land in another window or app.
-- Password fields (`isPassword`) are detected on click. DeskPad does not buffer, inject, or preview
+- Password fields (`isPassword`) are detected on click. teppan does not buffer, inject, or preview
   their characters.
 - Text is written with `ACTION_SET_TEXT` + `ACTION_SET_SELECTION`. Because `SET_TEXT` is
   asynchronous, re-reading the node every keystroke drops characters, so the service keeps a local
@@ -145,7 +145,7 @@ accumulated when the swipe completes — smooth momentum, no overlap.
 
 ### The cursor
 
-There is no OS mouse pointer on the desktop, so DeskPad draws its own. `CursorOverlay` attaches a
+There is no OS mouse pointer on the desktop, so teppan draws its own. `CursorOverlay` attaches a
 `TYPE_ACCESSIBILITY_OVERLAY` window to the external display (via `createDisplayContext`) and
 `CursorView` paints the pointer. This needs no "draw over other apps" permission. `CursorController`
 keeps the position and must **preserve it across display changes** (don't re-center on every
@@ -156,7 +156,7 @@ change takes effect on the next move without recentring.
 
 `InputConfig` holds invert-scroll plus pointer and scroll speed, with defaults and clamp bounds.
 `MainActivity` shows a settings overlay from the Settings button, writes `SharedPreferences` through
-`InputSettingsStore`, and pushes the sanitized config into `DeskPadA11yService`. The service
+`InputSettingsStore`, and pushes the sanitized config into `TeppanA11yService`. The service
 updates `InputSettings` and `CursorController` immediately — no service restart. The same overlay
 also hosts the Accessibility auto-disable toggle and the manual turn-off action; those values are
 stored separately through `AccessibilitySettingsStore`. The overlay sits above the trackpad and
@@ -173,7 +173,7 @@ Locking also cancels the delayed Enter retry, lifts an in-flight drag, and drops
 Async gesture/Enter callbacks re-check the lock (and the lock generation) before continuing.
 A left click while locked does not record a target or read field text.
 
-## About `DeskPadIme`
+## About `TeppanIme`
 
 The repo includes a small `InputMethodService`. It is **not** on the main typing path — typing goes
 through the accessibility service as described above, so users don't enable a keyboard. The IME is
@@ -182,17 +182,17 @@ key events); it is inert unless explicitly selected as the system keyboard.
 
 ## Accessibility auto-disable
 
-Banking and payment apps often refuse to launch while any AccessibilityService is enabled. DeskPad
+Banking and payment apps often refuse to launch while any AccessibilityService is enabled. teppan
 therefore turns its own service off with `disableSelf()` when it is no longer in use:
 
 - `MainActivity.onStop` (Home, app switch), unless the stop is a configuration change or the user
-  just opened Accessibility Settings to turn DeskPad on;
+  just opened Accessibility Settings to turn teppan on;
 - the activity finishing / leaving recents;
 - the external display disconnecting.
 
 The decision lives in framework-free `AccessibilityAutoDisablePolicy`. A persisted setting
 (default **on**) can keep the service running in the background. The user can also turn the
-service off immediately from the in-app settings overlay. After it is off, opening DeskPad shows a
+service off immediately from the in-app settings overlay. After it is off, opening teppan shows a
 one-tap banner that jumps to `Settings.ACTION_ACCESSIBILITY_SETTINGS`; `onResume` refreshes the
 enabled state so the banner disappears as soon as the service is back.
 
