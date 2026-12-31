@@ -155,7 +155,7 @@ change takes effect on the next move without recentring.
 ## Settings
 
 `InputConfig` holds invert-scroll plus pointer and scroll speed, with defaults and clamp bounds.
-`MainActivity` shows a settings overlay from the ⚙ button, writes `SharedPreferences` through
+`MainActivity` shows a settings overlay from the Settings button, writes `SharedPreferences` through
 `InputSettingsStore`, and pushes the sanitized config into `DeskPadA11yService`. The service
 updates `InputSettings` and `CursorController` immediately — no service restart. The same overlay
 also hosts the Accessibility auto-disable toggle and the manual turn-off action; those values are

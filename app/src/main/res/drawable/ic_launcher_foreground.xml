@@ -1,31 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trackpad + pointer. Content stays inside the adaptive-icon safe zone (~18–90).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Mouse: a capsule outline with a scroll-wheel tick -->
+    <!-- Pad shadow -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
-        android:fillColor="#00000000"
-        android:pathData="M42,32 A12,12 0 0 1 66,32 L66,40 A12,12 0 0 1 42,40 L42,32 Z" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:pathData="M54,24 L54,30" />
+        android:fillColor="#33000000"
+        android:pathData="M36,40h36a8,8 0,0 1,8 8v26a8,8 0,0 1,-8 8h-36a8,8 0,0 1,-8 -8v-26a8,8 0,0 1,8 -8z" />
 
-    <!-- Keyboard: body outline -->
+    <!-- Trackpad body -->
     <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="3"
-        android:fillColor="#00000000"
-        android:pathData="M27,58 L81,58 A5,5 0 0 1 86,63 L86,79 A5,5 0 0 1 81,84 L27,84 A5,5 0 0 1 22,79 L22,63 A5,5 0 0 1 27,58 Z" />
+        android:fillColor="#FFF4F7FA"
+        android:pathData="M35,36h36a8,8 0,0 1,8 8v26a8,8 0,0 1,-8 8h-36a8,8 0,0 1,-8 -8v-26a8,8 0,0 1,8 -8z" />
 
-    <!-- Keyboard: keys + spacebar -->
+    <!-- Inner pad surface -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M27,63 l5,0 0,4 -5,0 Z M34,63 l5,0 0,4 -5,0 Z M41,63 l5,0 0,4 -5,0 Z M48,63 l5,0 0,4 -5,0 Z M55,63 l5,0 0,4 -5,0 Z M62,63 l5,0 0,4 -5,0 Z M69,63 l5,0 0,4 -5,0 Z M76,63 l5,0 0,4 -5,0 Z M27,70 l5,0 0,4 -5,0 Z M34,70 l5,0 0,4 -5,0 Z M41,70 l5,0 0,4 -5,0 Z M48,70 l5,0 0,4 -5,0 Z M55,70 l5,0 0,4 -5,0 Z M62,70 l5,0 0,4 -5,0 Z M69,70 l5,0 0,4 -5,0 Z M76,70 l5,0 0,4 -5,0 Z M42,77 l24,0 0,3 -24,0 Z" />
+        android:fillColor="#FFD5DEE8"
+        android:pathData="M39,40h28a5,5 0,0 1,5 5v20a5,5 0,0 1,-5 5h-28a5,5 0,0 1,-5 -5v-20a5,5 0,0 1,5 -5z" />
+
+    <!-- Touch hint -->
+    <path
+        android:fillColor="#663DDC97"
+        android:pathData="M46,52m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path
+        android:fillColor="#FF3DDC97"
+        android:pathData="M46,52m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" />
+
+    <!-- Pointer -->
+    <path
+        android:fillColor="#FF0E1A24"
+        android:pathData="M58.2,46.2 L58.2,70.4 L63.4,64.6 L68.6,75.2 L72.4,73.4 L67.2,62.8 L75.2,62.8 Z" />
+    <path
+        android:fillColor="#FF3DDC97"
+        android:pathData="M59.6,49.4 L59.6,67.2 L63.4,63.2 L67.6,71.6 L69.8,70.6 L65.6,62.2 L71.8,62.2 Z" />
 </vector>

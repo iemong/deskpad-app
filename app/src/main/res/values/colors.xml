@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark-first palette. Light counterparts live in values-notnight. -->
+<resources>
+    <color name="app_bg">#FF0B0F14</color>
+    <color name="pad_bg">#FF10161E</color>
+    <color name="pad_surface">#FF161E28</color>
+    <color name="pad_stroke">#FF2A3646</color>
+    <color name="app_surface">#FF171E28</color>
+    <color name="app_surface_alt">#FF1E2733</color>
+    <color name="app_stroke">#FF2C3848</color>
+    <color name="text_primary">#FFE8EEF4</color>
+    <color name="text_muted">#FF8B97A6</color>
+    <color name="accent">#FF3DDC97</color>
+    <color name="accent_dim">#FF1F8A62</color>
+    <color name="on_accent">#FF062016</color>
+    <color name="warn">#FFE0A84A</color>
+    <color name="good">#FF3DDC97</color>
+    <color name="danger_surface">#FF3A2722</color>
+    <color name="danger_text">#FFF0C2B4</color>
+    <color name="overlay_scrim">#E6080C12</color>
+    <color name="lock_scrim">#D1080C12</color>
+    <color name="key_fill">#FF1B2531</color>
+    <color name="key_special">#FF141B24</color>
+    <color name="key_preview">#FF2A3646</color>
+    <color name="shift_on">#FF2D3B4E</color>
+    <color name="keyboard_bg">#FF090D12</color>
+    <color name="banner_bg">#F2171E28</color>
+    <color name="icon_button_bg">#FF1E2733</color>
+    <color name="switch_thumb_off">#FF8B97A6</color>
+    <color name="switch_track_off">#FF2C3848</color>
+    <color name="launcher_bg_start">#FF143044</color>
+    <color name="launcher_bg_end">#FF0B1220</color>
+</resources>

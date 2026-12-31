@@ -51,7 +51,7 @@ tap on the external display.
 
 By default DeskPad **turns Accessibility off when you leave the app**, close it, or unplug the
 external display. That lets banking apps such as PayPay launch. The next time you open DeskPad,
-tap **Enable Accessibility** again. You can keep the service on in the background from **⚙ →
+tap **Enable Accessibility** again. You can keep the service on in the background from **Settings →
 Auto-disable when leaving**.
 
 There is **no keyboard to enable** — DeskPad types through the same accessibility permission, so once
@@ -79,7 +79,7 @@ The drag follows your finger live — press, then keep sliding, and lift to drop
 
 ### Settings
 
-Tap the **⚙ settings icon** in the top bar to open settings:
+Tap the **settings icon** in the top bar to open settings:
 
 - **Invert scroll direction** — off keeps the current swipe direction; on reverses two-finger scroll (natural / content-follows-finger).
 - **Pointer speed** — how far the cursor moves for a given finger slide (default **1.4×**, range 0.4×–3.0×).
@@ -92,7 +92,7 @@ Changes apply immediately and are saved across app restarts.
 
 ### Keyboard
 
-1. Tap the **⌨ keyboard icon** in the top bar to show the keyboard.
+1. Tap the **keyboard icon** in the top bar to show the keyboard.
 2. **Click the text field you want on the desktop first** (with the trackpad) — that's where your
    typing goes.
 3. Type. The layout is the familiar Gboard-style keyboard:
@@ -108,7 +108,7 @@ submits (Go / Search) — just like a real keyboard's Enter.
 
 ### Lock (so nothing happens by accident)
 
-Tap the **🔓 padlock** in the top bar to **lock**. It changes to **🔒**, and a "Touchpad locked"
+Tap the **padlock** in the top bar to **lock**. It changes to a closed lock, and a "Touchpad locked"
 overlay appears — no taps, drags, scrolls, or keystrokes reach the desktop, and any drag, scroll,
 or delayed Enter already in flight is aborted. This is handy when you set the phone down. To
 unlock, press and **hold** the "Hold to unlock" button.
@@ -124,9 +124,9 @@ unlock, press and **hold** the "Hold to unlock" button.
 - **The status banner says Accessibility is off** — DeskPad turns the service off when you leave
   the app (default), or it was disabled in Settings. Tap **Enable Accessibility** and turn DeskPad
   back on.
-- **A banking app won't open** — leave DeskPad or tap **⚙ → Turn off Accessibility**, then open
+- **A banking app won't open** — leave DeskPad or tap **Settings → Turn off Accessibility**, then open
   the banking app. Re-enable DeskPad when you come back.
-- **Cursor feels too fast or too slow / scroll direction feels wrong** — tap **⚙** in the top bar
+- **Cursor feels too fast or too slow / scroll direction feels wrong** — tap **Settings** in the top bar
   and adjust pointer speed, scroll speed, or invert scroll. **Reset** restores the defaults.
 
 ---
@@ -167,7 +167,7 @@ export ANDROID_HOME=/path/to/android-sdk
 `keystore.properties` and fill in your keystore path and passwords to produce signed release builds.
 Without it, debug builds and an unsigned release still build fine.
 
-**Tuning:** pointer speed, scroll speed, and scroll direction are user settings (⚙ in the top
+**Tuning:** pointer speed, scroll speed, and scroll direction are user settings (Settings in the top
 bar), persisted in `SharedPreferences`. Defaults and clamp bounds live in `core/InputConfig`.
 Drag/tap timings remain constants in `AccessibilityInputSink`.
 
