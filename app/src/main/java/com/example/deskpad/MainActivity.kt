@@ -19,10 +19,13 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.example.deskpad.core.AccessibilityAutoDisablePolicy
+import com.example.deskpad.core.AccessibilityDisableTrigger
 import com.example.deskpad.core.InputConfig
 import kotlin.math.roundToInt
 
@@ -43,15 +46,21 @@ class MainActivity : Activity() {
     private lateinit var keyboardPanel: LinearLayout
     private lateinit var kbStatus: TextView
     private lateinit var statusBar: LinearLayout
+    private lateinit var topChrome: LinearLayout
     private lateinit var rowsContainer: LinearLayout
     private lateinit var root: FrameLayout
     private lateinit var keyPreview: TextView
+    private lateinit var reenableBanner: LinearLayout
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var invertScrollSwitch: Switch
     private lateinit var pointerSpeedBar: SeekBar
     private lateinit var pointerSpeedValue: TextView
     private lateinit var scrollSpeedBar: SeekBar
     private lateinit var scrollSpeedValue: TextView
+    private lateinit var autoDisableSwitch: Switch
+    private lateinit var manualDisableButton: Button
+    private lateinit var inputSettingsStore: InputSettingsStore
+    private lateinit var accessibilitySettingsStore: AccessibilitySettingsStore
 
     private val handler = Handler(Looper.getMainLooper())
     private val pollRunnable = Runnable { pollForService() }
@@ -60,7 +69,7 @@ class MainActivity : Activity() {
     private var shiftOn = false
     private var page = LETTERS // LETTERS, SYMBOLS, or MORE_SYMBOLS
     private var shiftKey: Button? = null
-    private lateinit var settingsStore: InputSettingsStore
+    private var launchingAccessibilitySettings = false
     private var inputConfig = InputConfig()
     private var bindingSettings = false
 
@@ -69,15 +78,19 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        settingsStore = InputSettingsStore(this)
-        inputConfig = settingsStore.load()
+        inputSettingsStore = InputSettingsStore(this)
+        accessibilitySettingsStore = AccessibilitySettingsStore(this)
+        inputConfig = inputSettingsStore.load()
         setContentView(buildUi())
         bindSettingsUi(inputConfig)
+        refreshAccessibilityUi()
     }
 
     override fun onResume() {
         super.onResume()
+        launchingAccessibilitySettings = false
         handler.removeCallbacks(pollRunnable)
+        refreshAccessibilityUi()
         pollForService()
     }
 
@@ -86,6 +99,18 @@ class MainActivity : Activity() {
         wiredService?.onState = null
         wiredService = null
         handler.removeCallbacksAndMessages(null)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        maybeAutoDisable(AccessibilityDisableTrigger.LEFT_FOREGROUND)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            maybeAutoDisable(AccessibilityDisableTrigger.TASK_REMOVED)
+        }
+        super.onDestroy()
     }
 
     private fun pollForService() {
@@ -99,14 +124,51 @@ class MainActivity : Activity() {
                 svc.applyInputConfig(inputConfig)
             }
         }
-        if (svc == null) {
-            statusDot.setBackgroundColor(WARN)
-            statusText.text = "Tap here to enable DeskPad in Accessibility"
-        }
+        refreshAccessibilityUi()
         handler.postDelayed(pollRunnable, POLL_MS)
     }
 
+    private fun refreshAccessibilityUi() {
+        val enabled = AccessibilityEnablement.isServiceEnabled(this)
+        val prompt = AccessibilityAutoDisablePolicy.shouldPromptReenable(enabled)
+        if (::reenableBanner.isInitialized) {
+            reenableBanner.visibility = if (prompt) View.VISIBLE else View.GONE
+        }
+        if (!enabled) {
+            statusDot.setBackgroundColor(WARN)
+            statusText.text = "Accessibility is off · tap Enable to turn DeskPad on"
+            touchpad.onPadFrame = null
+        } else if (service == null) {
+            statusDot.setBackgroundColor(WARN)
+            statusText.text = "Starting DeskPad Accessibility…"
+        }
+        if (::manualDisableButton.isInitialized) {
+            manualDisableButton.visibility = if (enabled) View.VISIBLE else View.GONE
+        }
+        refreshAutoDisableSwitch()
+    }
+
+    private fun refreshAutoDisableSwitch() {
+        if (!::autoDisableSwitch.isInitialized) return
+        bindingSettings = true
+        autoDisableSwitch.isChecked = accessibilitySettingsStore.autoDisableEnabled
+        bindingSettings = false
+    }
+
+    private fun maybeAutoDisable(trigger: AccessibilityDisableTrigger) {
+        AccessibilityEnablement.maybeDisable(
+            context = this,
+            trigger = trigger,
+            changingConfigurations = isChangingConfigurations,
+            launchingAccessibilitySettings = launchingAccessibilitySettings,
+        )
+    }
+
     private fun renderState(s: DeskPadA11yService.State) {
+        if (!AccessibilityEnablement.isServiceEnabled(this)) {
+            refreshAccessibilityUi()
+            return
+        }
         val ready = s.external != null
         statusDot.setBackgroundColor(if (ready) GOOD else WARN)
         statusText.text = when {
@@ -116,13 +178,39 @@ class MainActivity : Activity() {
         lockButton.text = if (s.locked) "🔒" else "🔓"
         lockButton.setTextColor(if (s.locked) WARN else MUTED)
         lockOverlay.visibility = if (s.locked) View.VISIBLE else View.GONE
+        if (::reenableBanner.isInitialized) reenableBanner.visibility = View.GONE
     }
 
     private fun openAccessibilitySettings() {
-        if (service == null) {
+        launchingAccessibilitySettings = true
+        try {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             Toast.makeText(this, "Enable “DeskPad”, then return here", Toast.LENGTH_LONG).show()
+        } catch (t: RuntimeException) {
+            launchingAccessibilitySettings = false
+            throw t
         }
+    }
+
+    private fun toggleSettings() {
+        val show = settingsOverlay.visibility != View.VISIBLE
+        if (show) {
+            keyboardPanel.visibility = View.GONE
+            bindSettingsUi(inputConfig)
+            refreshAccessibilityUi()
+        }
+        settingsOverlay.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun toggleAutoDisable(enabled: Boolean) {
+        accessibilitySettingsStore.autoDisableEnabled = enabled
+    }
+
+    private fun turnOffAccessibility() {
+        AccessibilityEnablement.maybeDisable(this, AccessibilityDisableTrigger.MANUAL)
+        settingsOverlay.visibility = View.GONE
+        refreshAccessibilityUi()
+        handler.postDelayed({ refreshAccessibilityUi() }, 300L)
     }
 
     // ---- keyboard ----
@@ -354,7 +442,13 @@ class MainActivity : Activity() {
         root.addView(touchpad, FrameLayout.LayoutParams(MATCH, MATCH))
 
         statusBar = buildStatusBar()
-        root.addView(statusBar, FrameLayout.LayoutParams(MATCH, WRAP).apply { gravity = Gravity.TOP })
+        reenableBanner = buildReenableBanner()
+        topChrome = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(statusBar, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(reenableBanner, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        root.addView(topChrome, FrameLayout.LayoutParams(MATCH, WRAP).apply { gravity = Gravity.TOP })
 
         keyboardPanel = buildKeyboardPanel()
         root.addView(keyboardPanel, FrameLayout.LayoutParams(MATCH, WRAP).apply { gravity = Gravity.BOTTOM })
@@ -375,6 +469,7 @@ class MainActivity : Activity() {
             val top = insets.getInsets(WindowInsets.Type.statusBars()).top
             val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
             statusBar.setPadding(dp(14), top + dp(8), dp(14), dp(10))
+            reenableBanner.setPadding(dp(14), dp(10), dp(14), dp(12))
             keyboardPanel.setPadding(dp(8), dp(8), dp(8), dp(12) + nav)
             settingsOverlay.setPadding(0, top, 0, nav)
             insets
@@ -382,12 +477,42 @@ class MainActivity : Activity() {
         return root
     }
 
+    private fun buildReenableBanner(): LinearLayout {
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xF2151C26.toInt())
+            setPadding(dp(14), dp(10), dp(14), dp(12))
+            visibility = View.GONE
+            isClickable = true
+        }
+        banner.addView(TextView(this).apply {
+            text = "Turn on DeskPad Accessibility"
+            setTextColor(TEXT); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+        })
+        banner.addView(TextView(this).apply {
+            text = "Needed to drive the external display. Banking apps may block launch while it stays on, so DeskPad turns it off when you leave."
+            setTextColor(MUTED); textSize = 12f
+            setPadding(0, dp(4), 0, dp(10))
+        })
+        banner.addView(Button(this).apply {
+            text = "Enable Accessibility"
+            setTextColor(TEXT); textSize = 14f; isAllCaps = false
+            setBackgroundColor(0xFF238636.toInt())
+            setOnClickListener { openAccessibilitySettings() }
+        })
+        return banner
+    }
+
     private fun buildStatusBar(): LinearLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(10))
-            setOnClickListener { openAccessibilitySettings() }
+            setOnClickListener {
+                if (!AccessibilityEnablement.isServiceEnabled(this@MainActivity)) {
+                    openAccessibilitySettings()
+                }
+            }
         }
         statusDot = View(this)
         bar.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(8) })
@@ -400,15 +525,6 @@ class MainActivity : Activity() {
         lockButton = iconButton("🔓") { service?.setLocked(true) }
         bar.addView(lockButton)
         return bar
-    }
-
-    private fun toggleSettings() {
-        val show = settingsOverlay.visibility != View.VISIBLE
-        if (show) {
-            keyboardPanel.visibility = View.GONE
-            bindSettingsUi(inputConfig)
-        }
-        settingsOverlay.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun buildSettingsOverlay(): FrameLayout {
@@ -428,7 +544,7 @@ class MainActivity : Activity() {
             }
         }
         card.addView(TextView(this).apply {
-            text = "Trackpad settings"
+            text = "DeskPad settings"
             setTextColor(TEXT)
             textSize = 16f
         })
@@ -473,6 +589,33 @@ class MainActivity : Activity() {
         }
         card.addView(scrollSpeedBar)
 
+        autoDisableSwitch = Switch(this).apply {
+            text = "Auto-disable when leaving"
+            setTextColor(TEXT)
+            textSize = 14f
+            setPadding(0, dp(16), 0, 0)
+            setOnCheckedChangeListener { _, checked ->
+                if (!bindingSettings) toggleAutoDisable(checked)
+            }
+        }
+        card.addView(autoDisableSwitch)
+        card.addView(TextView(this).apply {
+            text = "on: Accessibility turns off when you leave DeskPad, close it, or unplug the display"
+            setTextColor(MUTED)
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(2), 0, dp(12))
+        })
+        manualDisableButton = Button(this).apply {
+            text = "Turn off Accessibility"
+            setTextColor(TEXT)
+            textSize = 13f
+            isAllCaps = false
+            setBackgroundColor(0xFF3D2A1B.toInt())
+            setOnClickListener { turnOffAccessibility() }
+        }
+        card.addView(manualDisableButton, LinearLayout.LayoutParams(MATCH, WRAP))
+
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END
@@ -492,10 +635,16 @@ class MainActivity : Activity() {
         })
         card.addView(actions)
 
-        overlay.addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
-            leftMargin = dp(20)
-            rightMargin = dp(20)
-        })
+        val scroller = ScrollView(this).apply {
+            isFillViewport = true
+            isClickable = true
+            setOnClickListener { settingsOverlay.visibility = View.GONE }
+            addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER).apply {
+                leftMargin = dp(20)
+                rightMargin = dp(20)
+            })
+        }
+        overlay.addView(scroller, FrameLayout.LayoutParams(MATCH, MATCH))
         overlay.setOnClickListener { settingsOverlay.visibility = View.GONE }
         card.setOnClickListener { /* keep taps on the card from dismissing */ }
         card.isClickable = true
@@ -541,11 +690,12 @@ class MainActivity : Activity() {
         scrollSpeedBar.progress = speedToProgress(config.scrollSpeed, InputConfig.MIN_SCROLL_SPEED)
         scrollSpeedValue.text = formatSpeed(config.scrollSpeed)
         bindingSettings = false
+        refreshAutoDisableSwitch()
     }
 
     private fun commitSettings(next: InputConfig) {
         inputConfig = next.sanitized()
-        settingsStore.save(inputConfig)
+        inputSettingsStore.save(inputConfig)
         service?.applyInputConfig(inputConfig)
         bindSettingsUi(inputConfig)
     }

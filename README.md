@@ -40,17 +40,19 @@ That's it. **You do not need adb, a rooted phone, Shizuku, or a computer.**
 
 ---
 
-## One-time setup (about 20 seconds)
+## Setup (about 20 seconds)
 
 DeskPad needs one permission: an **Accessibility** service. This is what lets it move a cursor and
 tap on the external display.
 
-1. Open DeskPad and **tap the status bar at the top** (it says "Tap here to enable DeskPad in
-   Accessibility").
+1. Open DeskPad and tap **Enable Accessibility** (or the status bar at the top).
 2. In the Accessibility list, choose **DeskPad** and turn it **On**. Confirm the prompt.
-3. Return to DeskPad. The dot at the top turns green when it's ready.
+3. Return to DeskPad. The banner disappears and the dot at the top turns green when it's ready.
 
-You only do this once. The permission **survives reboots** — you never have to set it up again.
+By default DeskPad **turns Accessibility off when you leave the app**, close it, or unplug the
+external display. That lets banking apps such as PayPay launch. The next time you open DeskPad,
+tap **Enable Accessibility** again. You can keep the service on in the background from **⚙ →
+Auto-disable when leaving**.
 
 There is **no keyboard to enable** — DeskPad types through the same accessibility permission, so once
 the service is on, both the trackpad and keyboard work.
@@ -77,12 +79,14 @@ The drag follows your finger live — press, then keep sliding, and lift to drop
 
 ### Settings
 
-Tap the **⚙ settings icon** in the top bar to open trackpad settings:
+Tap the **⚙ settings icon** in the top bar to open settings:
 
 - **Invert scroll direction** — off keeps the current swipe direction; on reverses two-finger scroll (natural / content-follows-finger).
 - **Pointer speed** — how far the cursor moves for a given finger slide (default **1.4×**, range 0.4×–3.0×).
 - **Scroll speed** — how far a two-finger swipe scrolls (default **1.0×**, same range).
-- **Reset** restores those defaults.
+- **Reset** restores those trackpad defaults.
+- **Auto-disable when leaving** — on by default; turns Accessibility off when you leave DeskPad, close it, or unplug the display.
+- **Turn off Accessibility** — turns the service off immediately while it is enabled.
 
 Changes apply immediately and are saved across app restarts.
 
@@ -117,8 +121,11 @@ unlock, press and **hold** the "Hold to unlock" button.
   chose **Desktop** (not screen mirroring). When it's working the bar shows "Ready · display …".
 - **Typing doesn't appear** — click the desktop text field with the trackpad *first*, then type.
   DeskPad types into the field you last clicked.
-- **The status dot is orange / "Tap here to enable"** — the accessibility service was turned off
-  (some battery optimizers do this). Tap the status bar and turn DeskPad back on.
+- **The status banner says Accessibility is off** — DeskPad turns the service off when you leave
+  the app (default), or it was disabled in Settings. Tap **Enable Accessibility** and turn DeskPad
+  back on.
+- **A banking app won't open** — leave DeskPad or tap **⚙ → Turn off Accessibility**, then open
+  the banking app. Re-enable DeskPad when you come back.
 - **Cursor feels too fast or too slow / scroll direction feels wrong** — tap **⚙** in the top bar
   and adjust pointer speed, scroll speed, or invert scroll. **Reset** restores the defaults.
 
@@ -133,6 +140,8 @@ DeskPad is deliberately minimal:
 - The one permission it uses (Accessibility) is scoped to exactly what it needs: dispatching taps to
   the external display and reading/writing the text field you're typing into. It watches **no**
   other accessibility events.
+- By default the service turns itself off when DeskPad is not in the foreground, so it is not left
+  running while you use other apps.
 - The cursor is drawn using an accessibility overlay, so it needs no extra "draw over apps"
   permission.
 
