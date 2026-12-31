@@ -1,11 +1,14 @@
-# DeskPad
+# teppan
 
 **Use your phone as a trackpad and keyboard for an external monitor.**
 
-When you connect your Pixel to a monitor over USB-C and switch it to **Desktop mode**, you get a
-real desktop — but no built-in way to point and click without carrying a mouse and keyboard. DeskPad
-turns the phone's own screen into a **trackpad** (with a cursor drawn on the monitor) and an
-**on-screen keyboard** that types into whatever field you click on the desktop.
+When a Pixel is connected to an external display for desktop-style use, teppan turns the phone
+screen into a trackpad and keyboard: drag to move the cursor, tap to click, two-finger scroll, and
+typed text is inserted into the focused field on the big screen. It works through an
+AccessibilityService, needs no internet or special permissions, and turns accessibility off
+automatically when not in use so apps like PayPay are not blocked.
+
+Source: [https://github.com/iemong/teppan](https://github.com/iemong/teppan)
 
 No mouse, no dongle, no PC, no developer setup. You enable it once and it just works.
 
@@ -14,7 +17,7 @@ No mouse, no dongle, no PC, no developer setup. You enable it once and it just w
 
 <p align="center">
   <img src="docs/screenshot.png" width="760"
-       alt="DeskPad on a phone — left: connected and ready with the on-screen keyboard; right: locked so no input reaches the desktop">
+       alt="teppan on a phone — left: connected and ready with the on-screen keyboard; right: locked so no input reaches the desktop">
 </p>
 
 <p align="center"><sub>Left: connected (“Ready · display 3”) with the Gboard-style keyboard. Right: locked — no input reaches the desktop until you hold to unlock.</sub></p>
@@ -26,7 +29,7 @@ No mouse, no dongle, no PC, no developer setup. You enable it once and it just w
 - An Android phone that supports **Desktop mode** on an external display (e.g. Pixel 9 Pro Fold on
   current Android; requires Android 11 / API 30 or newer).
 - A USB-C **DisplayPort** cable and a monitor (or a USB-C hub with HDMI).
-- The DeskPad app (`DeskPad-release.apk`).
+- The teppan app (`teppan-release.apk`).
 
 That's it. **You do not need adb, a rooted phone, Shizuku, or a computer.**
 
@@ -34,27 +37,27 @@ That's it. **You do not need adb, a rooted phone, Shizuku, or a computer.**
 
 ## Install
 
-1. Copy `DeskPad-release.apk` to your phone and tap it to install.
+1. Copy `teppan-release.apk` to your phone and tap it to install.
    (You may need to allow "Install unknown apps" for your file manager the first time.)
-2. Open **DeskPad**.
+2. Open **teppan**.
 
 ---
 
 ## Setup (about 20 seconds)
 
-DeskPad needs one permission: an **Accessibility** service. This is what lets it move a cursor and
+teppan needs one permission: an **Accessibility** service. This is what lets it move a cursor and
 tap on the external display.
 
-1. Open DeskPad and tap **Enable Accessibility** (or the status bar at the top).
-2. In the Accessibility list, choose **DeskPad** and turn it **On**. Confirm the prompt.
-3. Return to DeskPad. The banner disappears and the dot at the top turns green when it's ready.
+1. Open teppan and tap **Enable Accessibility** (or the status bar at the top).
+2. In the Accessibility list, choose **teppan** and turn it **On**. Confirm the prompt.
+3. Return to teppan. The banner disappears and the dot at the top turns green when it's ready.
 
-By default DeskPad **turns Accessibility off when you leave the app**, close it, or unplug the
-external display. That lets banking apps such as PayPay launch. The next time you open DeskPad,
+By default teppan **turns Accessibility off when you leave the app**, close it, or unplug the
+external display. That lets banking apps such as PayPay launch. The next time you open teppan,
 tap **Enable Accessibility** again. You can keep the service on in the background from **Settings →
 Auto-disable when leaving**.
 
-There is **no keyboard to enable** — DeskPad types through the same accessibility permission, so once
+There is **no keyboard to enable** — teppan types through the same accessibility permission, so once
 the service is on, both the trackpad and keyboard work.
 
 ---
@@ -62,7 +65,7 @@ the service is on, both the trackpad and keyboard work.
 ## Everyday use
 
 1. Connect your phone to the monitor over USB-C and choose **Desktop** when prompted.
-2. Open DeskPad. The top bar should read **"Ready · display …"**.
+2. Open teppan. The top bar should read **"Ready · display …"**.
 3. The whole phone screen is now your trackpad. A cursor appears on the monitor.
 
 ### Trackpad gestures
@@ -85,7 +88,7 @@ Tap the **settings icon** in the top bar to open settings:
 - **Pointer speed** — how far the cursor moves for a given finger slide (default **1.4×**, range 0.4×–3.0×).
 - **Scroll speed** — how far a two-finger swipe scrolls (default **1.0×**, same range).
 - **Reset** restores those trackpad defaults.
-- **Auto-disable when leaving** — on by default; turns Accessibility off when you leave DeskPad, close it, or unplug the display.
+- **Auto-disable when leaving** — on by default; turns Accessibility off when you leave teppan, close it, or unplug the display.
 - **Turn off Accessibility** — turns the service off immediately while it is enabled.
 
 Changes apply immediately and are saved across app restarts.
@@ -100,7 +103,7 @@ Changes apply immediately and are saved across app restarts.
    - **Backspace**, **Space**, and **Enter**.
    - A **Copy / Paste / Cut / All** row for quick editing.
    - Each key gives a little pop-up preview and a haptic tap as you press it.
-- Password fields are detected and left alone: DeskPad will not type into them, buffer their
+- Password fields are detected and left alone: teppan will not type into them, buffer their
   contents, or show character previews.
 
 **Enter actually sends.** In a chat box it presses Send; in a browser address bar or a search box it
@@ -120,12 +123,12 @@ unlock, press and **hold** the "Hold to unlock" button.
 - **Top bar says "connect a display (Desktop mode)"** — make sure the monitor is plugged in and you
   chose **Desktop** (not screen mirroring). When it's working the bar shows "Ready · display …".
 - **Typing doesn't appear** — click the desktop text field with the trackpad *first*, then type.
-  DeskPad types into the field you last clicked.
-- **The status banner says Accessibility is off** — DeskPad turns the service off when you leave
-  the app (default), or it was disabled in Settings. Tap **Enable Accessibility** and turn DeskPad
+  teppan types into the field you last clicked.
+- **The status banner says Accessibility is off** — teppan turns the service off when you leave
+  the app (default), or it was disabled in Settings. Tap **Enable Accessibility** and turn teppan
   back on.
-- **A banking app won't open** — leave DeskPad or tap **Settings → Turn off Accessibility**, then open
-  the banking app. Re-enable DeskPad when you come back.
+- **A banking app won't open** — leave teppan or tap **Settings → Turn off Accessibility**, then open
+  the banking app. Re-enable teppan when you come back.
 - **Cursor feels too fast or too slow / scroll direction feels wrong** — tap **Settings** in the top bar
   and adjust pointer speed, scroll speed, or invert scroll. **Reset** restores the defaults.
 
@@ -133,14 +136,14 @@ unlock, press and **hold** the "Hold to unlock" button.
 
 ## Is it safe? (privacy & permissions)
 
-DeskPad is deliberately minimal:
+teppan is deliberately minimal:
 
 - **No internet permission** — it can't send anything anywhere. Everything stays on your phone.
 - **No "Display over other apps," no background service, no notifications, no root.**
 - The one permission it uses (Accessibility) is scoped to exactly what it needs: dispatching taps to
   the external display and reading/writing the text field you're typing into. It watches **no**
   other accessibility events.
-- By default the service turns itself off when DeskPad is not in the foreground, so it is not left
+- By default the service turns itself off when teppan is not in the foreground, so it is not left
   running while you use other apps.
 - The cursor is drawn using an accessibility overlay, so it needs no extra "draw over apps"
   permission.
@@ -191,12 +194,12 @@ result means:
 - project invariants hold: `core/` stays free of Android imports, and the manifest does not
   declare `INTERNET`, `SYSTEM_ALERT_WINDOW`, or `FOREGROUND_SERVICE`.
 
-Instrumented / emulator tests are not part of this gate. DeskPad drives a real external
+Instrumented / emulator tests are not part of this gate. teppan drives a real external
 Desktop-mode display through Accessibility, which GitHub-hosted runners cannot exercise
 reliably; the gesture, lock, and text-target logic is covered by the JVM tests.
 
-The debug APK is uploaded as the `deskpad-debug-apk` artifact. When **CI** fails, test and
-lint reports are uploaded as `deskpad-ci-reports`.
+The debug APK is uploaded as the `teppan-debug-apk` artifact. When **CI** fails, test and
+lint reports are uploaded as `teppan-ci-reports`.
 
 After **CI** is set as a required status check on `main`, a pull request auto-merges once
 that check is green.
@@ -207,4 +210,7 @@ that check is green.
 
 Released under the [MIT License](LICENSE) — free to use, modify, and distribute.
 
-*DeskPad is a self-authored app (version 0.2). minSdk 30 · compileSdk 35 · Kotlin.*
+teppan is a fork of [auxiliaryutils/deskpad-app](https://github.com/auxiliaryutils/deskpad-app).
+The original project and this fork remain under the MIT License.
+
+*teppan (version 0.2). minSdk 30 · compileSdk 35 · Kotlin.*

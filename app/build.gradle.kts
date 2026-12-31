@@ -15,11 +15,11 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.example.deskpad"
+    namespace = "com.iemong.teppan"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.deskpad"
+        applicationId = "com.iemong.teppan"
         minSdk = 30
         targetSdk = 35
         versionCode = 1
@@ -76,9 +76,9 @@ dependencies {
 
 tasks.register("verifyProjectInvariants") {
     group = "verification"
-    description = "Fail if DeskPad privacy, architecture, or wrapper-pin invariants are broken."
+    description = "Fail if teppan privacy, architecture, or wrapper-pin invariants are broken."
     val manifest = file("src/main/AndroidManifest.xml")
-    val coreDir = file("src/main/java/com/example/deskpad/core")
+    val coreDir = file("src/main/java/com/iemong/teppan/core")
     val wrapperProps = rootProject.file("gradle/wrapper/gradle-wrapper.properties")
     inputs.file(manifest)
     inputs.dir(coreDir)
